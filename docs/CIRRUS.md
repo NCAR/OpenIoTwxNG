@@ -122,24 +122,24 @@ Each assumption is one setting. Nothing here is hard-wired. (The registry, Argo 
 - Single sign-on for administrators.
 - Metrics and alerting. The pods log to standard output and answer `/api/health`; wire those into the cluster's monitoring.
 
-## Deploy it ourselves (kubectl, no vault, no Argo CD)
+## Secrets and the first deployment
 
-Used for the first deployment on `nwc1`. The account may create secrets, volumes, jobs and ingresses in its own namespace, so
-everything in `deploy/k8s/overlays/cirrus` can be applied by hand, except the three vault objects. The overlay
-`deploy/k8s/overlays/cirrus-direct` is that overlay with those three objects removed.
+**Secrets come from the vault.** The CIRRUS team created the vault path `kv/openiotwx/` and the SecretStore `openiotwx-ro` in our
+namespace (Kubernetes auth, so there is no token to keep; Argo CD manages that store, and we must never apply our own).
+The vault entry `kv/openiotwx/cirrus` holds two values, `POSTGRES_PASSWORD` and `BETTER_AUTH_SECRET`, and the two ExternalSecrets in
+`deploy/k8s/components/externalsecret/` build the Secrets `openiotwx` and `openiotwx-db` from it. Put the values in the vault
+BEFORE Argo CD syncs the overlay, or the ExternalSecrets stay in error and the later steps wait.
 
-1. Sign in: `$env:KUBECONFIG = "$HOME\.kube\cirrus-config"`, kubelogin on the PATH, `kubectl config use-context nwc1` (VPN needed).
-2. Create the two Secrets (the database password must be the same in both; keep a copy somewhere safe, outside git):
+**The first deployment was done by hand** (kubectl, hand-made Secrets), before the vault and Argo CD were ready. To repeat that on
+another cluster:
 
-   ```
-   kubectl -n openiotwx create secret generic openiotwx-db --from-literal=POSTGRES_PASSWORD='<password>'
-   kubectl -n openiotwx create secret generic openiotwx --from-literal=BETTER_AUTH_SECRET='<32+ characters>' \
-     --from-literal=DATABASE_URL='postgres://iotwx:<password>@openiotwx-db:5432/iotwx'
-   ```
-
-3. Check, then apply: `kubectl apply -k deploy/k8s/overlays/cirrus-direct --dry-run=server`, then the same without `--dry-run`.
-4. Watch: `kubectl -n openiotwx get pods`, `kubectl -n openiotwx logs job/openiotwx-migrate`, then `/api/health` on the public address.
-5. First administrator (after that person has signed up on the site):
+1. Sign in: `KUBECONFIG` pointing at the cluster's config, kubelogin on the PATH, VPN on.
+2. Create the two Secrets with the same database password in both: `openiotwx-db` holds `POSTGRES_PASSWORD`; `openiotwx` holds
+   `BETTER_AUTH_SECRET` and `DATABASE_URL` (`postgres://iotwx:<password>@openiotwx-db:5432/iotwx`).
+3. Test with `kubectl apply -k deploy/k8s/overlays/cirrus --dry-run=server`, then apply it. The overlay includes the two
+   ExternalSecrets: either create the vault entry first, or leave them out of a hand-made run.
+4. Watch `kubectl -n openiotwx get pods` and `kubectl -n openiotwx logs job/openiotwx-migrate`.
+5. First administrator, after that person has signed up:
    `kubectl -n openiotwx exec deploy/openiotwx -- node scripts/make-admin.mjs person@example.org superadmin`.
 
 Lessons from the first run on CIRRUS:

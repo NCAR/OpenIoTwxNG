@@ -7,10 +7,10 @@
 #   - the repository is public, so Argo CD needs no key or token to read it,
 #   - "project" must be the Argo CD project they give us.
 #
-# The folder is "cirrus-direct": the same as "cirrus" without the three vault objects, because the two Secrets
-# (openiotwx, openiotwx-db) were created by hand in the namespace. Those Secrets are not in git, so Argo CD leaves them
-# alone (it only prunes what it created). When a vault token for our path exists, change the path to
-# deploy/k8s/overlays/cirrus.
+# The folder is deploy/k8s/overlays/cirrus (a kustomize overlay; the folder above it, overlays/, holds no manifests itself).
+# The two Secrets (openiotwx, openiotwx-db) come from the vault through the ExternalSecrets, using the SecretStore
+# "openiotwx-ro" that the CIRRUS team manages. The vault entry kv/openiotwx/cirrus must hold POSTGRES_PASSWORD and
+# BETTER_AUTH_SECRET BEFORE this syncs, or the ExternalSecrets stay in error and the later steps wait.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -21,7 +21,7 @@ spec:
   source:
     repoURL: https://github.com/NCAR/OpenIoTwxNG.git
     targetRevision: cirrus
-    path: deploy/k8s/overlays/cirrus-direct
+    path: deploy/k8s/overlays/cirrus
   destination:
     server: https://kubernetes.default.svc
     namespace: openiotwx
