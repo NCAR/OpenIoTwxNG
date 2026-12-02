@@ -28,6 +28,7 @@
     "e2e:support": "node scripts/e2e-support.mjs",
     "e2e:security": "node scripts/e2e-security.mjs",
     "check:manifests": "node scripts/check-manifests.mjs",
+    "release:cirrus": "node scripts/release-cirrus.mjs",
     "k8s:rehearse": "node deploy/k8s/rehearse.mjs",
     "gdex:release": "node scripts/gdex-release.mjs",
     "loadtest": "node scripts/loadtest.mjs",

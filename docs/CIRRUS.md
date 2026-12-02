@@ -65,13 +65,22 @@ These answers are from the CIRRUS team and from the mesonet application they alr
 
 ### Publish an image by hand (until Actions is allowed)
 
+One command does it. Commit the change to the application first (a change to `src/`, `migrations/`, `scripts/`, `public/`, the package files or
+the Dockerfile; changes to manifests or docs need no new image), sign in to the registry once, then run:
+
 ```
 docker login hub.k8s.ucar.edu -u <your-ucar-email>      # the password is the "CLI secret" from your Harbor profile
-docker build -t hub.k8s.ucar.edu/openiotwx/openiotwxng:<commit> .
-docker push hub.k8s.ucar.edu/openiotwx/openiotwxng:<commit>
+npm run release:cirrus -- --dry-run                      # optional: builds the image, pushes nothing, changes nothing
+npm run release:cirrus
 ```
 
-Use the short git commit (`git rev-parse --short HEAD`) as the tag, then put the same tag in `newTag` of the overlay. Never use `latest`.
+`scripts/release-cirrus.mjs` takes the tag from a hash of the application code (the same code always gets the same tag, and there is
+nothing to release if the overlay already uses it), builds the image, pushes it, and writes the tag into `newTag` of
+`deploy/k8s/overlays/cirrus/kustomization.yaml`. It never commits or pushes to git. Commit that one-line change and push it to `main` and
+`cirrus`; Argo CD rolls out the new pods. Then open the new tag in Harbor (project `openiotwx`) and check that its vulnerability scan is
+clean. Never use `latest`.
+
+By hand, the same steps are `docker build -t hub.k8s.ucar.edu/openiotwx/openiotwxng:<tag> .`, `docker push` of that tag, and the tag in `newTag`.
 
 ## First deployment, step by step
 
