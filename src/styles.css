@@ -282,19 +282,24 @@ a:focus-visible > .logo-mark {
   }
 }
 
+/* [data-lit] is the same look for a phone, where nothing hovers: "spot" is the card passing the middle of the bar,
+   "press" is the card under a finger (the rest of the bar dims, as it does under a mouse). */
 .marquee-item:hover .marquee-icon,
-.marquee-item:focus-visible .marquee-icon {
+.marquee-item:focus-visible .marquee-icon,
+.marquee-item[data-lit] .marquee-icon {
   animation: icon-wiggle 600ms ease;
 }
 
 .marquee-bar:has(.marquee-item:hover) .marquee-item:not(:hover),
-.marquee-bar:has(.marquee-item:focus-visible) .marquee-item:not(:focus-visible) {
+.marquee-bar:has(.marquee-item:focus-visible) .marquee-item:not(:focus-visible),
+.marquee-bar:has(.marquee-item[data-lit="press"]) .marquee-item:not([data-lit]) {
   opacity: 0.35;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .marquee-item:hover .marquee-icon,
-  .marquee-item:focus-visible .marquee-icon {
+  .marquee-item:focus-visible .marquee-icon,
+  .marquee-item[data-lit] .marquee-icon {
     animation: none;
   }
 }

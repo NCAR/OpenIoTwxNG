@@ -20,15 +20,15 @@ type Item = {
 };
 
 const ITEMS: Item[] = [
-  { key: "wizard", label: "Wizard", caption: "Answer a few questions", icon: WandSparkles, text: "group-hover:text-violet-600 group-focus-visible:text-violet-600", glow: "bg-violet-400", to: "/wizard" },
-  { key: "plan", label: "Plan", caption: "Your station plan", icon: ClipboardList, text: "group-hover:text-sky-600 group-focus-visible:text-sky-600", glow: "bg-sky-400", to: "/plan" },
-  { key: "analysis", label: "Analysis", caption: "The place and its people", icon: ChartLine, text: "group-hover:text-emerald-600 group-focus-visible:text-emerald-600", glow: "bg-emerald-400", to: "/analysis" },
-  { key: "forecast", label: "Forecast", caption: "What the weather will do", icon: CloudSun, text: "group-hover:text-amber-500 group-focus-visible:text-amber-500", glow: "bg-amber-400", to: "/forecast" },
-  { key: "community", label: "Community", caption: "Build it with others", icon: HeartHandshake, text: "group-hover:text-rose-500 group-focus-visible:text-rose-500", glow: "bg-rose-400", to: "/community" },
-  { key: "library", label: "Library", caption: "Guides, parts and files", icon: BookOpen, text: "group-hover:text-teal-600 group-focus-visible:text-teal-600", glow: "bg-teal-400", to: "/library" },
-  { key: "stl", label: "STL zip", caption: "Every housing STL", icon: Package, text: "group-hover:text-orange-500 group-focus-visible:text-orange-500", glow: "bg-orange-400", href: DOCS.stlZip },
-  { key: "firmware", label: "Atom Lite code", caption: "The station's firmware", icon: Cpu, text: "group-hover:text-indigo-600 group-focus-visible:text-indigo-600", glow: "bg-indigo-400", href: DOCS.firmwareZip },
-  { key: "print", label: "One-file STLs ↗", caption: "Print it in one go", icon: Printer, text: "group-hover:text-pink-500 group-focus-visible:text-pink-500", glow: "bg-pink-400", href: DOCS.print, external: true },
+  { key: "wizard", label: "Wizard", caption: "Answer a few questions", icon: WandSparkles, text: "group-hover:text-violet-600 group-focus-visible:text-violet-600 group-data-[lit]:text-violet-600", glow: "bg-violet-400", to: "/wizard" },
+  { key: "plan", label: "Plan", caption: "Your station plan", icon: ClipboardList, text: "group-hover:text-sky-600 group-focus-visible:text-sky-600 group-data-[lit]:text-sky-600", glow: "bg-sky-400", to: "/plan" },
+  { key: "analysis", label: "Analysis", caption: "The place and its people", icon: ChartLine, text: "group-hover:text-emerald-600 group-focus-visible:text-emerald-600 group-data-[lit]:text-emerald-600", glow: "bg-emerald-400", to: "/analysis" },
+  { key: "forecast", label: "Forecast", caption: "What the weather will do", icon: CloudSun, text: "group-hover:text-amber-500 group-focus-visible:text-amber-500 group-data-[lit]:text-amber-500", glow: "bg-amber-400", to: "/forecast" },
+  { key: "community", label: "Community", caption: "Build it with others", icon: HeartHandshake, text: "group-hover:text-rose-500 group-focus-visible:text-rose-500 group-data-[lit]:text-rose-500", glow: "bg-rose-400", to: "/community" },
+  { key: "library", label: "Library", caption: "Guides, parts and files", icon: BookOpen, text: "group-hover:text-teal-600 group-focus-visible:text-teal-600 group-data-[lit]:text-teal-600", glow: "bg-teal-400", to: "/library" },
+  { key: "stl", label: "STL zip", caption: "Every housing STL", icon: Package, text: "group-hover:text-orange-500 group-focus-visible:text-orange-500 group-data-[lit]:text-orange-500", glow: "bg-orange-400", href: DOCS.stlZip },
+  { key: "firmware", label: "Atom Lite code", caption: "The station's firmware", icon: Cpu, text: "group-hover:text-indigo-600 group-focus-visible:text-indigo-600 group-data-[lit]:text-indigo-600", glow: "bg-indigo-400", href: DOCS.firmwareZip },
+  { key: "print", label: "One-file STLs ↗", caption: "Print it in one go", icon: Printer, text: "group-hover:text-pink-500 group-focus-visible:text-pink-500 group-data-[lit]:text-pink-500", glow: "bg-pink-400", href: DOCS.print, external: true },
 ];
 
 /** Pixels per second: slow enough to read, fast enough to notice. */
@@ -47,15 +47,15 @@ function Entry({ item, tabIndex }: { item: Item; tabIndex: number }) {
   const body = (
     <>
       <span className="relative grid size-14 place-items-center">
-        <span aria-hidden="true" className={cn("absolute inset-3 rounded-full opacity-0 blur-lg transition-opacity duration-300 group-hover:opacity-55 group-focus-visible:opacity-55", item.glow)} />
+        <span aria-hidden="true" className={cn("absolute inset-3 rounded-full opacity-0 blur-lg transition-opacity duration-300 group-hover:opacity-55 group-focus-visible:opacity-55 group-data-[lit]:opacity-55", item.glow)} />
         <Icon
-          className={cn("marquee-icon relative size-9 text-neutral-400 transition-[color,transform] duration-300 group-hover:-translate-y-0.5 group-focus-visible:-translate-y-0.5", item.text)}
+          className={cn("marquee-icon relative size-9 text-neutral-400 transition-[color,transform] duration-300 group-hover:-translate-y-0.5 group-focus-visible:-translate-y-0.5 group-data-[lit]:-translate-y-0.5", item.text)}
           strokeWidth={1.4}
           aria-hidden="true"
         />
       </span>
-      <span className="mt-1.5 block text-[13px] font-medium leading-tight text-neutral-500 transition-colors duration-300 group-hover:text-ink group-focus-visible:text-ink">{item.label}</span>
-      <span className="mt-1 block text-[11px] leading-snug text-muted opacity-0 transition duration-300 [transform:translateY(4px)] group-hover:opacity-100 group-hover:[transform:none] group-focus-visible:opacity-100 group-focus-visible:[transform:none]">
+      <span className="mt-1.5 block text-[13px] font-medium leading-tight text-neutral-500 transition-colors duration-300 group-hover:text-ink group-focus-visible:text-ink group-data-[lit]:text-ink group-data-[lit]:text-ink">{item.label}</span>
+      <span className="mt-1 block text-[11px] leading-snug text-muted opacity-0 transition duration-300 [transform:translateY(4px)] group-hover:opacity-100 group-hover:[transform:none] group-focus-visible:opacity-100 group-focus-visible:[transform:none] group-data-[lit]:opacity-100 group-data-[lit]:[transform:none]">
         {item.caption}
       </span>
     </>
@@ -94,6 +94,20 @@ export function LinkMarquee({ children }: { children?: ReactNode }) {
   const drag = useRef<{ x: number; from: number; moved: boolean } | null>(null);
   const [copies, setCopies] = useState(3);
   const [reduced, setReduced] = useState(false);
+  const lit = useRef<HTMLElement | null>(null);
+  const pressed = useRef(false);
+  const unpress = useRef<number | undefined>(undefined);
+
+  /**
+   * Lights one card the way hovering it does. A phone cannot hover, so the same look is switched on by a data
+   * attribute: "press" is the card under a finger (the rest of the bar dims), "spot" is the quiet spotlight on the
+   * card passing the middle of the bar.
+   */
+  const light = (el: HTMLElement | null, kind: "press" | "spot" = "spot") => {
+    if (lit.current && lit.current !== el) lit.current.removeAttribute("data-lit");
+    lit.current = el;
+    el?.setAttribute("data-lit", kind);
+  };
 
   const wrap = (v: number) => {
     const w = firstSet.current?.offsetWidth ?? 0;
@@ -154,6 +168,33 @@ export function LinkMarquee({ children }: { children?: ReactNode }) {
     };
   }, [reduced]);
 
+  // Where a pointer cannot hover (a phone or tablet), the card passing the middle of the bar is lit instead, so the
+  // highlight is seen without touching anything. A finger on a card takes over from it (see onPointerDown).
+  useEffect(() => {
+    if (reduced || !window.matchMedia("(hover: none)").matches) return;
+    const id = window.setInterval(() => {
+      const bar = viewport.current;
+      if (pressed.current || !visible.current || !track.current || !bar) return;
+      const middle = offset.current + bar.offsetWidth / 2;
+      let best: HTMLElement | null = null;
+      let gap = Infinity;
+      for (const li of track.current.querySelectorAll<HTMLElement>("li")) {
+        const d = Math.abs(li.offsetLeft + li.offsetWidth / 2 - middle);
+        if (d < gap) {
+          gap = d;
+          best = li.firstElementChild as HTMLElement | null;
+        }
+      }
+      if (best) light(best, "spot");
+    }, 150);
+    return () => {
+      window.clearInterval(id);
+      light(null);
+    };
+  }, [reduced]);
+
+  useEffect(() => () => window.clearTimeout(unpress.current), []);
+
   // A horizontal trackpad swipe moves the bar. It must not also be the browser's back/forward swipe.
   // A vertical swipe is left alone, so the page still scrolls with the pointer over the bar.
   useEffect(() => {
@@ -201,6 +242,17 @@ export function LinkMarquee({ children }: { children?: ReactNode }) {
           if (e.pointerType === "touch") {
             hold();
             resume.current = window.setTimeout(go, 2500);
+            // A finger on a card lights it, as hovering would, until the bar drifts on again.
+            const card = (e.target as HTMLElement).closest<HTMLElement>(".marquee-item");
+            if (card) {
+              pressed.current = true;
+              light(card, "press");
+              window.clearTimeout(unpress.current);
+              unpress.current = window.setTimeout(() => {
+                pressed.current = false;
+                light(null);
+              }, 2500);
+            }
           }
         }}
         onPointerMove={(e) => {
@@ -212,6 +264,12 @@ export function LinkMarquee({ children }: { children?: ReactNode }) {
             viewport.current?.setPointerCapture(e.pointerId);
           }
           if (d.moved) {
+            // Dragging the bar is not pressing a card.
+            if (pressed.current) {
+              pressed.current = false;
+              window.clearTimeout(unpress.current);
+              light(null);
+            }
             offset.current = wrap(d.from - dx);
             place();
           }
