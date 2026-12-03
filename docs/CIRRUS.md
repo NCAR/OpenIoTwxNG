@@ -177,7 +177,20 @@ Lessons from the first run on CIRRUS:
   and the pod stays in `ImageInspectError`. Use `docker.io/timescale/timescaledb:...`.
 - **A StatefulSet pod that never became ready is not replaced by an update.** After fixing the template, delete that pod.
 - **The migration Job gives up after its retries.** If the database was late, delete the Job and apply again.
-- **Storage:** `ceph-kubepv` (block storage, one pod at a time). A StatefulSet cannot change it later.
+- **Storage:** `ceph-kubepv` (block storage, one pod at a time). A StatefulSet cannot change the class later.
+- **Volume sizes (live, mlc1, 2026-12-03):** the database volume `data-openiotwx-db-0` was **enlarged by hand from 10 Gi to 50 Gi** and the backup
+  volume `openiotwx-backups` is 5 Gi. The manifests still say 10 Gi for the database on purpose: the size in a StatefulSet's volume template is
+  fixed once created and Kubernetes refuses to change it, so editing it would only break an Argo CD sync. Only a fresh install gets the template
+  size; the running volume ignores it. The storage class allows growing (never shrinking), and the account may do it in its own namespace
+  (it takes effect within a minute, no restart). Write the commands in a file, because PowerShell mangles the quotes in inline JSON:
+
+  ```
+  '{"spec":{"resources":{"requests":{"storage":"50Gi"}}}}' | Set-Content -Encoding ascii "$env:TEMP\pvc-patch.json"
+  kubectl --context mlc1 -n openiotwx patch pvc data-openiotwx-db-0 --type merge --patch-file "$env:TEMP\pvc-patch.json"
+  ```
+
+  Check usage with `kubectl --context mlc1 -n openiotwx exec openiotwx-db-0 -- df -h /var/lib/postgresql/data`. There is no alert yet when a volume
+  fills up, so look now and then; enlarge the backup volume the same way once the database passes a few GB.
 - **The hostname needs a DNS record** pointing at the Traefik address that `kubectl -n openiotwx get ingress` shows. The certificate is
   issued without it, but nobody can reach the site by name until the record exists.
 - **Passwords are only in the cluster.** If the Secret `openiotwx-db` is deleted, the password of the existing database is lost;
