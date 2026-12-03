@@ -99,14 +99,13 @@ export function LinkMarquee({ children }: { children?: ReactNode }) {
   const unpress = useRef<number | undefined>(undefined);
 
   /**
-   * Lights one card the way hovering it does. A phone cannot hover, so the same look is switched on by a data
-   * attribute: "press" is the card under a finger (the rest of the bar dims), "spot" is the quiet spotlight on the
-   * card passing the middle of the bar.
+   * Lights the card under a finger the way hovering it does. A phone cannot hover, so the same look (colored icon, glow,
+   * caption, the rest of the bar dimmed) is switched on by a data attribute, only when the card is touched.
    */
-  const light = (el: HTMLElement | null, kind: "press" | "spot" = "spot") => {
+  const light = (el: HTMLElement | null) => {
     if (lit.current && lit.current !== el) lit.current.removeAttribute("data-lit");
     lit.current = el;
-    el?.setAttribute("data-lit", kind);
+    el?.setAttribute("data-lit", "press");
   };
 
   const wrap = (v: number) => {
@@ -168,32 +167,13 @@ export function LinkMarquee({ children }: { children?: ReactNode }) {
     };
   }, [reduced]);
 
-  // Where a pointer cannot hover (a phone or tablet), the card passing the middle of the bar is lit instead, so the
-  // highlight is seen without touching anything. A finger on a card takes over from it (see onPointerDown).
-  useEffect(() => {
-    if (reduced || !window.matchMedia("(hover: none)").matches) return;
-    const id = window.setInterval(() => {
-      const bar = viewport.current;
-      if (pressed.current || !visible.current || !track.current || !bar) return;
-      const middle = offset.current + bar.offsetWidth / 2;
-      let best: HTMLElement | null = null;
-      let gap = Infinity;
-      for (const li of track.current.querySelectorAll<HTMLElement>("li")) {
-        const d = Math.abs(li.offsetLeft + li.offsetWidth / 2 - middle);
-        if (d < gap) {
-          gap = d;
-          best = li.firstElementChild as HTMLElement | null;
-        }
-      }
-      if (best) light(best, "spot");
-    }, 150);
-    return () => {
-      window.clearInterval(id);
+  useEffect(
+    () => () => {
+      window.clearTimeout(unpress.current);
       light(null);
-    };
-  }, [reduced]);
-
-  useEffect(() => () => window.clearTimeout(unpress.current), []);
+    },
+    [],
+  );
 
   // A horizontal trackpad swipe moves the bar. It must not also be the browser's back/forward swipe.
   // A vertical swipe is left alone, so the page still scrolls with the pointer over the bar.
@@ -246,7 +226,7 @@ export function LinkMarquee({ children }: { children?: ReactNode }) {
             const card = (e.target as HTMLElement).closest<HTMLElement>(".marquee-item");
             if (card) {
               pressed.current = true;
-              light(card, "press");
+              light(card);
               window.clearTimeout(unpress.current);
               unpress.current = window.setTimeout(() => {
                 pressed.current = false;

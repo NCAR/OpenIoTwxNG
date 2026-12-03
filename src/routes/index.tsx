@@ -40,18 +40,18 @@ function Home() {
           <a
             href="https://ncar.ucar.edu/"
             aria-label="NCAR and UCAR"
-            className="group absolute top-[3.25rem] right-4 sm:top-[3.75rem]"
+            className="group absolute top-14 right-4 sm:top-[3.75rem]"
           >
             <img
               src="/ncar-logo.png"
               alt="NCAR and UCAR"
-              className="h-10 w-auto brightness-[1.1] drop-shadow-[0_3px_8px_rgba(0,4,16,0.9)] transition-[filter] duration-300 group-hover:brightness-[1.30] sm:h-12"
+              className="h-7 w-auto brightness-[1.1] drop-shadow-[0_3px_8px_rgba(0,4,16,0.9)] transition-[filter] duration-300 group-hover:brightness-[1.30] sm:h-12"
             />
           </a>
           <p className="max-w-[55%] font-mono text-xs tracking-widest text-blue-300 uppercase sm:max-w-none">
             Open environmental sensing
           </p>
-          <h1 className="mt-4 max-w-3xl text-4xl leading-[1.08] font-semibold sm:text-6xl">
+          <h1 className="mt-5 max-w-3xl text-4xl sm:mt-4 leading-[1.08] font-semibold sm:text-6xl">
             Start with the place, not the parts list.
           </h1>
           <p className="mt-5 max-w-xl text-lg text-blue-100/80">

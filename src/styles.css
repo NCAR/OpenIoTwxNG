@@ -282,8 +282,8 @@ a:focus-visible > .logo-mark {
   }
 }
 
-/* [data-lit] is the same look for a phone, where nothing hovers: "spot" is the card passing the middle of the bar,
-   "press" is the card under a finger (the rest of the bar dims, as it does under a mouse). */
+/* [data-lit] is the same look for a phone, where nothing hovers: the card under a finger (the rest of the bar dims, as it
+   does under a mouse). It is set only by touching a card, never automatically. */
 .marquee-item:hover .marquee-icon,
 .marquee-item:focus-visible .marquee-icon,
 .marquee-item[data-lit] .marquee-icon {
