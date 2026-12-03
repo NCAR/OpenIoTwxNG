@@ -16,6 +16,8 @@
     "test": "node --test 'scripts/**/*.test.mjs' && node --experimental-strip-types --test src/lib/wizard/recommend.test.ts src/lib/chat/engine.test.ts src/lib/chat/selection.test.ts src/lib/platform/parse.test.ts src/lib/platform/chords-format.test.ts src/lib/platform/forecast.test.ts src/lib/pi/commands.test.ts src/lib/legacy/gateway.test.ts src/lib/platform/summary.test.ts src/lib/gdex/release.test.ts src/lib/support/support.test.ts src/lib/platform/sample.test.ts src/lib/security/policy.test.ts src/lib/security/headers.test.ts src/lib/auth/cookies.test.ts",
     "lint": "eslint .",
     "e2e": "node scripts/e2e-platform.mjs && node scripts/e2e-admin.mjs",
+    "e2e:mqtt": "node scripts/e2e-mqtt.mjs",
+    "mqtt:account": "node scripts/mqtt-account.mjs",
     "e2e:chords": "node scripts/e2e-chords.mjs",
     "e2e:steps": "node scripts/e2e-steps.mjs",
     "e2e:pi": "node scripts/e2e-pi.mjs",

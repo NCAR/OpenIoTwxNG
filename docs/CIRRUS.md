@@ -143,7 +143,7 @@ Each assumption is one setting. Nothing here is hard-wired. (The registry, Argo 
 | Sign-in is the site's own email and password | whether UCAR single sign-on should be used | not built; a later change |
 | The chat's language model is off | whether the cluster's `ollama-server` may be used | overlay: `CHAT_LLM_ENDPOINT`, `CHAT_LLM_MODEL` |
 | Forecasts: the built-in stand-in only | whether the CREDIT results in the cluster can be read | later |
-| MQTT is not used | whether the cluster's `mosquitto` should feed the site | later (the bridge script exists: `scripts/mqtt-bridge.mjs`) |
+| MQTT is not used | a public TCP port, a certificate for it, and the firewall (the mesonet broker is internal-only and anonymous, so it cannot serve stations outside NCAR) | our own TLS broker is built and tested but not switched on: `docs/MQTT.md`, `deploy/k8s/components/mqtt` |
 
 ## Not covered yet
 

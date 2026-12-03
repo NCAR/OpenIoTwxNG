@@ -1,5 +1,8 @@
 # MQTT broker setup (optional)
 
+This folder is the **local development** broker (plain port 1883, one shared login). The broker for real deployments, with TLS and
+a login per station, is `deploy/k8s/components/mqtt`: see `docs/MQTT.md`.
+
 Create the two broker accounts once, before `docker compose --profile mqtt up -d`:
 
 ```bash

@@ -1,0 +1,27 @@
+# OPTIONAL: the MQTT door for stations that publish over MQTT (the Atom Lite firmware, Raspberry Pi gateways).
+# NOT part of the cirrus overlay yet: see docs/MQTT.md ("Before switching it on").
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - mqtt.yaml
+configMapGenerator:
+  - name: openiotwx-mqtt-config
+    files:
+      - mosquitto.conf
+patches:
+  # The app takes the bridge token from this component's own Secret, so a missing vault value can never disturb the
+  # main Secret (the key is optional: with no token the bulk endpoint stays closed, as before).
+  - target: { kind: Deployment, name: openiotwx }
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: openiotwx
+      spec:
+        template:
+          spec:
+            containers:
+              - name: app
+                env:
+                  - name: INGEST_BRIDGE_TOKEN
+                    valueFrom: { secretKeyRef: { name: openiotwx-mqtt, key: INGEST_BRIDGE_TOKEN, optional: true } }

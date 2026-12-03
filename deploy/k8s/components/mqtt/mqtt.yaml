@@ -1,0 +1,195 @@
+# The MQTT broker (Mosquitto), its public address, its TLS certificate, and the bridge that moves readings into the app.
+# Everything here is at sync-wave 20, AFTER the app (wave 10): if the certificate or the public address is slow or refused,
+# only this part waits, and a release of the app is never held up by it.
+#
+# The logins and permissions are not in git: they are two files in the vault (kv/openiotwx/cirrus), made with
+# `node scripts/mqtt-account.mjs <name>`:   MQTT_PASSWD  (hashed passwords)   MQTT_ACL  (who may do what)
+# plus MQTT_BRIDGE_PASSWORD (the bridge's own password) and INGEST_BRIDGE_TOKEN (what lets the bridge post to the app).
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: openiotwx-mqtt
+  annotations:
+    argocd.argoproj.io/sync-wave: "19"
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openiotwx-ro # created by the CIRRUS team (not in this repository)
+    kind: SecretStore
+  target:
+    name: openiotwx-mqtt
+  data:
+    - { secretKey: passwd, remoteRef: { key: openiotwx/cirrus, property: MQTT_PASSWD } }
+    - { secretKey: acl, remoteRef: { key: openiotwx/cirrus, property: MQTT_ACL } }
+    - { secretKey: MQTT_BRIDGE_PASSWORD, remoteRef: { key: openiotwx/cirrus, property: MQTT_BRIDGE_PASSWORD } }
+    - { secretKey: INGEST_BRIDGE_TOKEN, remoteRef: { key: openiotwx/cirrus, property: INGEST_BRIDGE_TOKEN } }
+---
+# The certificate devices check when they connect (the same "incommon" issuer as the website).
+# CONFIRM with the CIRRUS team: how a certificate is proven for a name that points at a TCP service, not a website.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openiotwx-mqtt
+  annotations:
+    argocd.argoproj.io/sync-wave: "19"
+spec:
+  secretName: openiotwx-mqtt-tls
+  dnsNames:
+    - openiotwx-mqtt.k8s.ucar.edu # CHANGE-ME if the CIRRUS team prefers another name
+  issuerRef:
+    name: incommon
+    kind: ClusterIssuer
+  privateKey:
+    algorithm: RSA # widest support on small boards
+    size: 2048
+    rotationPolicy: Always
+---
+# Inside the cluster only: the bridge's door.
+apiVersion: v1
+kind: Service
+metadata:
+  name: openiotwx-mqtt
+  annotations:
+    argocd.argoproj.io/sync-wave: "20"
+spec:
+  selector:
+    app.kubernetes.io/name: openiotwx
+    app.kubernetes.io/component: mqtt
+  ports:
+    - { name: mqtt, port: 1883, targetPort: mqtt }
+---
+# The public door (TLS only, port 8883). CONFIRM with the CIRRUS team: "cirrus/lb: external" is the public counterpart of
+# the "internal" label the mesonet broker uses, and the DNS name below is made from the annotation.
+apiVersion: v1
+kind: Service
+metadata:
+  name: openiotwx-mqtt-public
+  labels:
+    group: openiotwx
+    cirrus/lb: external
+  annotations:
+    argocd.argoproj.io/sync-wave: "20"
+    external-dns.alpha.kubernetes.io/hostname: openiotwx-mqtt.k8s.ucar.edu
+    external-dns.alpha.kubernetes.io/ttl: "300"
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: openiotwx
+    app.kubernetes.io/component: mqtt
+  ports:
+    - { name: mqtts, port: 8883, targetPort: mqtts }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openiotwx-mqtt
+  annotations:
+    argocd.argoproj.io/sync-wave: "20"
+spec:
+  replicas: 1 # one broker: the devices re-send on their next round, so a short restart loses little
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: openiotwx
+      app.kubernetes.io/component: mqtt
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: openiotwx
+        app.kubernetes.io/component: mqtt
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1883 # the "mosquitto" user of the image
+        runAsGroup: 1883
+        fsGroup: 1883
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: mosquitto
+          image: docker.io/library/eclipse-mosquitto:2 # full name: CIRRUS nodes refuse short image names
+          ports:
+            - { name: mqtt, containerPort: 1883 }
+            - { name: mqtts, containerPort: 8883 }
+          readinessProbe:
+            tcpSocket: { port: mqtt }
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: mqtt }
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: config, mountPath: /mosquitto/config/mosquitto.conf, subPath: mosquitto.conf, readOnly: true }
+            - { name: accounts, mountPath: /mosquitto/config/passwd, subPath: passwd, readOnly: true }
+            - { name: accounts, mountPath: /mosquitto/config/acl, subPath: acl, readOnly: true }
+            - { name: tls, mountPath: /mosquitto/certs, readOnly: true }
+            - { name: data, mountPath: /mosquitto/data }
+      volumes:
+        - name: config
+          configMap: { name: openiotwx-mqtt-config }
+        - name: accounts
+          secret: { secretName: openiotwx-mqtt, defaultMode: 0440 } # readable by the broker's group only
+        - name: tls
+          secret: { secretName: openiotwx-mqtt-tls, defaultMode: 0440 }
+        - name: data
+          emptyDir: { sizeLimit: 16Mi }
+---
+# The bridge: reads the broker, posts to the app's bulk endpoint (which checks every station again).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openiotwx-mqtt-bridge
+  annotations:
+    argocd.argoproj.io/sync-wave: "20"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: openiotwx
+      app.kubernetes.io/component: mqtt-bridge
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: openiotwx
+        app.kubernetes.io/component: mqtt-bridge
+    spec:
+      serviceAccountName: openiotwx
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: bridge
+          image: openiotwx-app # set by the overlay (kustomize "images"), the same image as the app
+          command: ["node", "scripts/mqtt-bridge.mjs"]
+          env:
+            - { name: MQTT_URL, value: "mqtt://openiotwx-mqtt:1883" }
+            - { name: MQTT_USER, value: bridge }
+            - { name: APP_URL, value: "http://openiotwx" }
+            - name: MQTT_PASSWORD
+              valueFrom: { secretKeyRef: { name: openiotwx-mqtt, key: MQTT_BRIDGE_PASSWORD } }
+            - name: INGEST_BRIDGE_TOKEN
+              valueFrom: { secretKeyRef: { name: openiotwx-mqtt, key: INGEST_BRIDGE_TOKEN } }
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 16Mi }
