@@ -53,7 +53,8 @@ function startSink() {
           if (end === -1) return;
           mail.raw = buf.slice(0, end);
           buf = buf.slice(end + 5);
-          mails.push(mail);
+          // Signing up also sends the person an account email (confirm your address); this test is about support messages.
+          if (!/^Subject: (Confirm your email address|Reset your OpenIoTwx|Your OpenIoTwx password)/im.test(mail.raw)) mails.push(mail);
           mail = { from: "", rcpt: [], raw: "" };
           mode = "cmd";
           say("250 2.0.0 queued");

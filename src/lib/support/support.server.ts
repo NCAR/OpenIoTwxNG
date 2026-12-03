@@ -12,6 +12,7 @@ import nodemailer from "nodemailer";
 import { getSql } from "@/lib/db";
 import { audit } from "@/lib/platform/service.server";
 import { LIMITS, createRateLimiter, oneLine, validateSupport, type SupportInput } from "./info";
+import { fromAddress, smtpOptions } from "@/lib/mail.server";
 import { composeMail, type StoredMessage } from "./mail";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -47,37 +48,6 @@ export async function saveSupportEmail(actorId: string, email: string): Promise<
 }
 
 // ── Email ───────────────────────────────────────────────────────────────────
-
-type SmtpOptions = Parameters<typeof nodemailer.createTransport>[0];
-
-function smtpOptions(): SmtpOptions | null {
-  const url = (process.env.SMTP_URL ?? "").trim();
-  const timeouts = { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 };
-  if (url) return { url, ...timeouts } as unknown as SmtpOptions;
-  const host = (process.env.SMTP_HOST ?? "").trim();
-  if (!host) return null;
-  const port = Number(process.env.SMTP_PORT) || 587;
-  const user = (process.env.SMTP_USER ?? "").trim();
-  return {
-    host,
-    port,
-    secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === "1" || process.env.SMTP_SECURE === "true" : port === 465,
-    ...(user ? { auth: { user, pass: process.env.SMTP_PASS ?? "" } } : {}),
-    ...timeouts,
-  } as unknown as SmtpOptions;
-}
-
-function fromAddress(): string {
-  const set = (process.env.SUPPORT_FROM ?? "").trim();
-  if (set) return set;
-  const user = (process.env.SMTP_USER ?? "").trim();
-  if (EMAIL.test(user)) return user;
-  try {
-    return `no-reply@${new URL(process.env.BETTER_AUTH_URL ?? "http://localhost").hostname}`;
-  } catch {
-    return "no-reply@localhost";
-  }
-}
 
 /** Try to email a stored message. Never throws: the result says whether it was sent. */
 async function sendMail(m: StoredMessage): Promise<{ ok: boolean; error: string }> {

@@ -68,7 +68,11 @@ for (const overlay of OVERLAYS) {
 
   // Nothing secret in the ConfigMap.
   const config = docs.find((d) => kindOf(d) === "ConfigMap" && /openiotwx-config/.test(nameOf(d) ?? ""));
-  const leaked = (config?.match(/^  (\w*(?:SECRET|TOKEN|PASSWORD|API_KEY|_KEY|SMTP_URL)\w*): \S+/gm) ?? []).map((l) => l.trim());
+  const leaked = (config?.match(/^  (\w*(?:SECRET|TOKEN|PASSWORD|API_KEY|_KEY)\w*): \S+/gm) ?? []).map((l) => l.trim());
+  // The mail server's address is not a secret (the CIRRUS relay takes no login), but an address WITH a login in it is. The
+  // message never prints the value: it may hold the password.
+  const smtp = (config?.match(/^  SMTP_URL: (\S+)/m) ?? [])[1] ?? "";
+  if (/^[a-z]+:\/\/[^/\s]*@/i.test(smtp)) leaked.push("SMTP_URL has a login in it (put it in the vault, not the ConfigMap)");
   ok(Boolean(config) && leaked.length === 0, `${label}: the ConfigMap holds no secrets` + (leaked.length ? `: ${leaked.join(" | ")}` : ""));
   const url = (config?.match(/^  BETTER_AUTH_URL: (\S+)/m) ?? [])[1] ?? "";
   ok(/^https:\/\//.test(url) || /^http:\/\/localhost(:\d+)?$/.test(url), `${label}: BETTER_AUTH_URL is https (or localhost): ${url}`);

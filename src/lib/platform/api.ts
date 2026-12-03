@@ -70,9 +70,11 @@ const newStation = z.object({
 export const createStations = createServerFn({ method: "POST" })
   .middleware([appUserMiddleware])
   .validator(z.object({ stations: z.array(newStation).min(1).max(50) }))
-  .handler(async ({ context, data }) =>
-    (await import("./service.server")).createStations(context.profile.userId, data.stations),
-  );
+  .handler(async ({ context, data }) => {
+    const service = await import("./service.server");
+    service.assertEmailConfirmed(context.profile);
+    return service.createStations(context.profile.userId, data.stations);
+  });
 
 export const editStation = createServerFn({ method: "POST" })
   .middleware([appUserMiddleware])
@@ -261,6 +263,7 @@ export const chordsImport = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
+    (await import("./service.server")).assertEmailConfirmed(context.profile);
     const r = await (await import("./chords.server")).importFromChords(context.profile.userId, data);
     return { slug: r.station.slug, rows: r.rows, warning: r.warning };
   });

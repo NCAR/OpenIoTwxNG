@@ -18,7 +18,10 @@ import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { randomBytes } from "node:crypto";
 import { Pool } from "pg";
 import { ensureDbReady, getPglite } from "../db";
+import { deliver, mailEnabled } from "../mail.server";
 import { assertProductionConfig, isProduction } from "../security/policy";
+import { mailGate, type MailKind } from "./mail-gate";
+import { passwordChangedMail, resetMail, verificationMail, type AuthMail } from "./messages";
 import { pgliteDialect } from "./pglite-dialect";
 
 // A production server with an unsafe configuration does not start (see security/policy.ts).
@@ -83,6 +86,35 @@ export const SESSION_TOKEN_COOKIE = "__Host-openiotwx.session_token";
 /** The short-lived cookie between "password right" and "code right" (two-step sign-in). Kept by the auth route: see cookies.ts. */
 export const TWO_FACTOR_COOKIE = "__Host-openiotwx.two_factor";
 
+/** How long the emailed links work. A reset link is also single-use (Better Auth deletes it when it is used). */
+export const VERIFY_LINK_MINUTES = 24 * 60;
+export const RESET_LINK_MINUTES = 60;
+
+/**
+ * Send an account email WITHOUT making the caller wait for it. That matters for the reset form: "this address has an account"
+ * must not take visibly longer than "it does not", or the form would tell a stranger which addresses are registered.
+ * Every outcome is silent to the caller: too many emails to one address, no mail server, a failed delivery. The links carry
+ * the secret, so they are never logged in production; in development without a mail server the link is printed instead,
+ * so a fresh checkout can still be tried out.
+ */
+function sendAccountMail(kind: MailKind, user: { email: string; name?: string | null }, url: string, compose: (i: { name?: string | null; url: string; minutes: number }) => AuthMail, minutes: number): void {
+  if (!mailEnabled()) {
+    if (!isProduction(process.env) && url) console.info(`[auth mail] no mail server set (SMTP_URL); the ${kind} link for ${user.email} is: ${url}`);
+    return;
+  }
+  if (!mailGate.allow(kind, user.email)) return;
+  let message: AuthMail;
+  try {
+    message = compose({ name: user.name, url, minutes });
+  } catch (e) {
+    console.error(`[auth mail] could not build the ${kind} email: ${e instanceof Error ? e.message : e}`);
+    return;
+  }
+  void deliver({ to: user.email, ...message }).then((r) => {
+    if (!r.ok) console.error(`[auth mail] the ${kind} email could not be sent: ${r.error}`);
+  });
+}
+
 export const auth = betterAuth({
   baseURL,
   secret: env("BETTER_AUTH_SECRET") ?? developmentSecret(),
@@ -97,7 +129,28 @@ export const auth = betterAuth({
 
   // Passwords: at least 10 characters. Sign-in and sign-up are rate limited per address in production (the limiter is
   // on by default there and off in development, so the test suites can sign up freely).
-  emailAndPassword: { enabled: true, minPasswordLength: 10, maxPasswordLength: 128 },
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 10,
+    maxPasswordLength: 128,
+    // Forgot password: a link by email, good once and for an hour. Setting a new password ends every session, so someone who
+    // had the old password is signed out. (Two-step sign-in is not touched: a reset alone never gets past it.)
+    sendResetPassword: async ({ user, url }) => sendAccountMail("reset", user, url, resetMail, RESET_LINK_MINUTES),
+    resetPasswordTokenExpiresIn: RESET_LINK_MINUTES * 60,
+    revokeSessionsOnPasswordReset: true,
+    onPasswordReset: async ({ user }) => sendAccountMail("changed", user, "", passwordChangedMail, 0),
+    // Limited, not blocked: an unconfirmed address can sign in. What it may not do yet is decided by the app
+    // (security/policy.ts requireVerifiedEmail; docs/EMAIL.md).
+    requireEmailVerification: false,
+  },
+  // Confirming the address: a link by email when someone signs up (and again on request from the account page).
+  emailVerification: {
+    sendOnSignUp: true,
+    expiresIn: VERIFY_LINK_MINUTES * 60,
+    // Following the link confirms the address; it does not sign anyone in (that would skip two-step sign-in).
+    autoSignInAfterVerification: false,
+    sendVerificationEmail: async ({ user, url }) => sendAccountMail("verify", user, url, verificationMail, VERIFY_LINK_MINUTES),
+  },
   rateLimit: {
     window: 60,
     max: 100,
@@ -105,6 +158,12 @@ export const auth = betterAuth({
       "/sign-in/email": { window: 60, max: 10 },
       "/sign-up/email": { window: 3600, max: 20 },
       "/change-password": { window: 600, max: 5 },
+      // The email forms. (Each address is also limited separately in mail-gate.ts, so many addresses of one person's own
+      // cannot be used to fill a stranger's inbox.)
+      "/request-password-reset": { window: 3600, max: 6 },
+      "/reset-password": { window: 600, max: 10 },
+      "/send-verification-email": { window: 3600, max: 6 },
+      "/verify-email": { window: 600, max: 20 },
       // The second step: a code is 6 digits, so guessing must be slow. (The plugin also locks an account for a while
       // after repeated wrong codes.) Turning it on or off or making new backup codes asks for the password too.
       "/two-factor/verify-totp": { window: 600, max: 8 },

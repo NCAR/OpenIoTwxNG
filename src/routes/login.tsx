@@ -1,7 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { TwoFactorStep } from "@/components/two-factor-step";
 import { authClient, needsSecondStep } from "@/lib/auth/client";
+import { authFeatures } from "@/lib/auth/features";
+import { useAsync } from "@/lib/platform/hooks";
 
 export const Route = createFileRoute("/login")({
   head: () => ({ meta: [{ title: "Sign in | OpenIoTwx" }] }),
@@ -19,6 +21,8 @@ function Login() {
   const [error, setError] = useState<string | null>(null);
   // The password was right and this account has two-step sign-in: ask for the code before a session starts.
   const [needCode, setNeedCode] = useState(false);
+  // Is "Forgot your password?" worth offering? Only where the site can send email.
+  const features = useAsync(() => authFeatures(), []);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -38,15 +42,15 @@ function Login() {
         setError("That email address doesn't look right.");
         return;
       }
-      if (password.length < 8) {
-        setError("That password is too short. Use 8 characters or more.");
+      if (password.length < 10) {
+        setError("That password is too short. Use 10 characters or more.");
         return;
       }
     }
     setBusy(true);
     const res =
       mode === "up"
-        ? await authClient.signUp.email({ email, password, name })
+        ? await authClient.signUp.email({ email, password, name, callbackURL: "/account?verified=1" })
         : await authClient.signIn.email({ email, password });
     if (res.error) {
       setBusy(false);
@@ -101,8 +105,13 @@ function Login() {
             autoComplete={mode === "in" ? "current-password" : "new-password"}
             className="min-h-11 rounded-xl border border-line bg-paper px-3"
           />
-          {mode === "up" ? <span className="text-xs text-muted">At least 8 characters.</span> : null}
+          {mode === "up" ? <span className="text-xs text-muted">At least 10 characters.</span> : null}
         </label>
+        {mode === "in" && features.data?.email ? (
+          <Link to="/forgot-password" className="-mt-2 text-sm text-kelp underline underline-offset-4 hover:text-kelp-deep">
+            Forgot your password?
+          </Link>
+        ) : null}
         {error ? (
           <p role="alert" className="rounded-xl border border-copper px-3 py-2 text-sm">
             {error}

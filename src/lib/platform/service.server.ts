@@ -1,6 +1,6 @@
 /** Platform data access (server-only). Every function here is called behind a middleware that has already verified the caller. */
 import { getSql } from "@/lib/db";
-import { decideRole, emailList, isProduction, requireStaffTwoFactor, staffRoleApplies } from "@/lib/security/policy";
+import { decideRole, emailList, isProduction, requireStaffTwoFactor, requireVerifiedEmail, staffRoleApplies } from "@/lib/security/policy";
 import { forgetKeys, ingestStats } from "./ingest.server";
 import { newStationKey, slugify } from "./keys.server";
 import { RANGES, type Range } from "./metrics";
@@ -21,7 +21,20 @@ export type Profile = {
   twoFactorRequired: boolean;
   /** Staff must keep two-step sign-in on (so the page does not offer to turn it off). */
   twoFactorMandatory: boolean;
+  /** Has the person followed the link in the confirmation email? */
+  emailVerified: boolean;
+  /** Not confirmed yet, and the site can send the email: they may sign in but cannot register stations (docs/EMAIL.md). */
+  emailLimited: boolean;
 };
+
+/** What an account that has not confirmed its email address is told when it tries to register a station. */
+export const EMAIL_NOT_CONFIRMED =
+  "Confirm your email address first. We sent you a link when you signed up; you can have another sent from your account page.";
+
+/** Throws the message above for a limited account. Call before anything that registers a station. */
+export function assertEmailConfirmed(profile: Pick<Profile, "emailLimited">): void {
+  if (profile.emailLimited) throw new Error(EMAIL_NOT_CONFIRMED);
+}
 
 /** Anyone above a plain user: may use the admin console. */
 export const isStaff = (role: Role) => role !== "user";
@@ -72,6 +85,8 @@ export async function ensureProfile(userId: string): Promise<Profile> {
     twoFactorEnabled: enrolled,
     twoFactorRequired: !applies,
     twoFactorMandatory: p.role !== "user" && requireStaffTwoFactor(process.env),
+    emailVerified: Boolean(u.emailVerified),
+    emailLimited: requireVerifiedEmail(process.env) && !u.emailVerified,
   };
 }
 

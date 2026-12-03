@@ -7,9 +7,15 @@ import { ago, useAsync } from "@/lib/platform/hooks";
 import { useDraft, type Persisted } from "@/lib/wizard/store";
 import { confirmDialog } from "@/components/confirm-dialog";
 import { TwoFactorCard } from "@/components/two-factor-card";
+import { EmailConfirmCard } from "@/components/email-confirm-card";
 
 export const Route = createFileRoute("/account")({
   head: () => ({ meta: [{ title: "My system | OpenIoTwx" }] }),
+  // Where the link in the confirmation email sends the person back to: ?verified=1, or ?error=<why it failed>.
+  validateSearch: (s: Record<string, unknown>): { verified?: true; error?: string } => ({
+    ...(s.verified === "1" || s.verified === 1 || s.verified === true ? { verified: true as const } : {}),
+    ...(typeof s.error === "string" && s.error ? { error: s.error } : {}),
+  }),
   component: () => (
     <RequireUser>
       <Account />
@@ -19,6 +25,7 @@ export const Route = createFileRoute("/account")({
 
 function Account() {
   const navigate = useNavigate();
+  const result = Route.useSearch();
   const me = useAsync(() => getMe(), []);
   const plans = useAsync(() => listPlans(), []);
   const stations = useAsync(() => listMyStations(), [], 15000);
@@ -66,6 +73,8 @@ function Account() {
         ) : null}
       </div>
       {me.error ? <div className="mt-4"><Notice>{me.error}</Notice></div> : null}
+
+      {me.data ? <EmailConfirmCard me={me.data} result={result} /> : null}
 
       {me.data ? <TwoFactorCard me={me.data} onChanged={() => void me.reload()} /> : null}
 

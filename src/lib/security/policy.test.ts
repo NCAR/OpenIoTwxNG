@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { configProblems, decideRole, emailList, requireStaffTwoFactor, staffRoleApplies, type RoleInput } from "./policy.ts";
+import { configProblems, decideRole, emailList, mailConfigured, requireStaffTwoFactor, requireVerifiedEmail, staffRoleApplies, type RoleInput } from "./policy.ts";
 
 const base: RoleInput = { email: "boss@ucar.edu", emailVerified: false, superEmails: [], adminEmails: [], production: true, staffExists: false };
 
@@ -123,5 +123,29 @@ describe("two-step sign-in for administrators", () => {
     const base = { NODE_ENV: "production", DATABASE_URL: "postgres://x", BETTER_AUTH_SECRET: "s".repeat(40), BETTER_AUTH_URL: "https://example.org" };
     assert.ok(configProblems({ ...base, REQUIRE_STAFF_2FA: "0" }).warnings.some((w) => /REQUIRE_STAFF_2FA/.test(w)));
     assert.ok(!configProblems(base).warnings.some((w) => /REQUIRE_STAFF_2FA/.test(w)));
+  });
+});
+
+describe("confirming an email address", () => {
+  it("email counts as set up with SMTP_URL or SMTP_HOST, and not otherwise", () => {
+    assert.equal(mailConfigured({}), false);
+    assert.equal(mailConfigured({ SMTP_URL: "  " }), false);
+    assert.equal(mailConfigured({ SMTP_URL: "smtp://vdir.ucar.edu:25" }), true);
+    assert.equal(mailConfigured({ SMTP_HOST: "mail.example.org" }), true);
+  });
+
+  it("accounts are limited until confirmed, but only when a confirmation email can be sent", () => {
+    assert.equal(requireVerifiedEmail({}), false, "no mail: nobody could ever confirm, so nobody is limited");
+    assert.equal(requireVerifiedEmail({ SMTP_URL: "smtp://x:25" }), true);
+    assert.equal(requireVerifiedEmail({ SMTP_URL: "smtp://x:25", REQUIRE_VERIFIED_EMAIL: "0" }), false, "the switch turns it off");
+    assert.equal(requireVerifiedEmail({ SMTP_URL: "smtp://x:25", REQUIRE_VERIFIED_EMAIL: "1" }), true);
+  });
+
+  it("production warns when email is not set up, or when the limit is switched off", () => {
+    const base = { NODE_ENV: "production", DATABASE_URL: "postgres://x", BETTER_AUTH_SECRET: "s".repeat(40), BETTER_AUTH_URL: "https://example.org" };
+    assert.ok(configProblems(base).warnings.some((w) => /SMTP_URL is not set/.test(w)));
+    assert.ok(!configProblems({ ...base, SMTP_URL: "smtp://x:25" }).warnings.some((w) => /SMTP_URL/.test(w)));
+    assert.ok(configProblems({ ...base, SMTP_URL: "smtp://x:25", REQUIRE_VERIFIED_EMAIL: "0" }).warnings.some((w) => /REQUIRE_VERIFIED_EMAIL/.test(w)));
+    assert.deepEqual(configProblems({ ...base, SMTP_URL: "smtp://x:25" }).errors, [], "a missing mail server is a warning, never a reason not to start");
   });
 });

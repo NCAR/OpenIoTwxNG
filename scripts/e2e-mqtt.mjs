@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
  * End-to-end check of the MQTT door, with the REAL pieces: a Mosquitto broker in Docker running the exact settings file
- * of deploy/k8s/components/mqtt, a throwaway certificate authority, logins made by scripts/mqtt-account.mjs, and the real
- * scripts/mqtt-bridge.mjs. The app is replaced by a tiny stand-in that records what the bridge posts to it.
+ * of deploy/k8s/components/mqtt, logins made by scripts/mqtt-account.mjs, and the real scripts/mqtt-bridge.mjs. Stations
+ * connect the way they do in production: MQTT over websockets on /mqtt (the cluster's ingress adds the HTTPS around it, so
+ * encryption is not tested here). The app is replaced by a tiny stand-in that records what the bridge posts to it.
  *
- * Needs: Docker running, and `openssl` on the PATH.   Run:  node scripts/e2e-mqtt.mjs
- * It only touches ports 18883 and 11883 on this computer and removes everything it made.
+ * Needs: Docker running.   Run:  node scripts/e2e-mqtt.mjs
+ * It only touches ports 19001 and 11883 on this computer and removes everything it made.
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -16,7 +17,7 @@ import { spawn } from "node:child_process";
 import mqtt from "mqtt";
 import { aclLines, hashPassword, newPassword } from "./mqtt-account.mjs";
 
-const TLS_PORT = 18883;
+const WS_PORT = 19001;
 const PLAIN_PORT = 11883;
 const APP_PORT = 18080;
 const NAME = "iotwx-mqtt-e2e";
@@ -31,16 +32,6 @@ const check = (ok, what) => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${what}`);
   if (!ok) failures += 1;
 };
-
-// ── throwaway certificate authority and a server certificate for "localhost" ──────────────────────────────────────
-mkdirSync(join(work, "certs"));
-const c = (f) => fwd(join(work, "certs", f));
-sh("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", c("ca.key"), "-out", c("ca.crt"), "-days", "2", "-subj", "/CN=test-ca"]);
-sh("openssl", ["req", "-newkey", "rsa:2048", "-nodes", "-keyout", c("tls.key"), "-out", c("srv.csr"), "-subj", "/CN=localhost"]);
-writeFileSync(join(work, "certs", "ext.cnf"), "subjectAltName=DNS:localhost,IP:127.0.0.1\n");
-sh("openssl", ["x509", "-req", "-in", c("srv.csr"), "-CA", c("ca.crt"), "-CAkey", c("ca.key"), "-CAcreateserial", "-out", c("tls.crt"), "-days", "2", "-extfile", c("ext.cnf")]);
-const { readFileSync } = await import("node:fs");
-const CA = readFileSync(join(work, "certs", "ca.crt"));
 
 // ── logins: one station, one other station, one Pi gateway, the bridge ─────────────────────────────────────────────
 const accounts = { "atom-01": newPassword(), "atom-02": newPassword(), "pi-lab": newPassword(), bridge: newPassword() };
@@ -74,10 +65,9 @@ const cleanup = () => {
   rmSync(work, { recursive: true, force: true });
 };
 
-const connect = (user, pass, { tls = true, trustCa = true } = {}) =>
+const connect = (user, pass, { path = "/mqtt" } = {}) =>
   new Promise((resolveP, rejectP) => {
-    const url = tls ? `mqtts://localhost:${TLS_PORT}` : `mqtt://localhost:${TLS_PORT}`;
-    const cl = mqtt.connect(url, { username: user, password: pass, clientId: `t-${Math.random().toString(16).slice(2)}`, ...(trustCa ? { ca: CA } : {}), reconnectPeriod: 0, connectTimeout: 4000, rejectUnauthorized: true });
+    const cl = mqtt.connect(`ws://localhost:${WS_PORT}${path}`, { username: user, password: pass, clientId: `t-${Math.random().toString(16).slice(2)}`, reconnectPeriod: 0, connectTimeout: 4000 });
     const timer = setTimeout(() => { cl.end(true); rejectP(new Error("timeout")); }, 5000);
     cl.once("connect", () => { clearTimeout(timer); resolveP(cl); });
     cl.once("error", (e) => { clearTimeout(timer); cl.end(true); rejectP(e); });
@@ -91,11 +81,10 @@ try {
 } catch {}
 try {
   sh("docker", [
-    "run", "-d", "--name", NAME, "-p", `${TLS_PORT}:8883`, "-p", `${PLAIN_PORT}:1883`,
+    "run", "-d", "--name", NAME, "-p", `${WS_PORT}:9001`, "-p", `${PLAIN_PORT}:1883`,
     "-v", `${fwd(join(root, "deploy/k8s/components/mqtt/mosquitto.conf"))}:/mosquitto/config/mosquitto.conf:ro`,
     "-v", `${fwd(join(work, "passwd"))}:/mosquitto/config/passwd:ro`,
     "-v", `${fwd(join(work, "acl"))}:/mosquitto/config/acl:ro`,
-    "-v", `${fwd(join(work, "certs"))}:/mosquitto/certs:ro`,
     "eclipse-mosquitto:2",
   ]);
   let up = false;
@@ -103,17 +92,15 @@ try {
     await sleep(500);
     try { (await connect("bridge", accounts.bridge)).end(true); up = true; } catch {}
   }
-  check(up, "the broker starts with the deployment's settings and a bridge can log in over TLS");
+  check(up, "the broker starts with the deployment's settings and a login works over websockets");
   if (!up) throw new Error("broker did not start:\n" + sh("docker", ["logs", NAME]));
 
   // ── who gets in ──
   check(await refused(() => connect(undefined, undefined)), "no login is refused");
   check(await refused(() => connect("atom-01", "wrong-password")), "a wrong password is refused");
   check(await refused(() => connect("nobody", accounts["atom-01"])), "an unknown account is refused");
-  check(await refused(() => connect("atom-01", accounts["atom-01"], { tls: false })), "plain (unencrypted) MQTT on the TLS port is refused");
-  check(await refused(() => connect("atom-01", accounts["atom-01"], { trustCa: false })), "a client that does not trust the certificate refuses to connect");
   const good = await connect("atom-01", accounts["atom-01"]);
-  check(true, "a station with the right password and the CA gets in over TLS");
+  check(true, "a station with the right password gets in over websockets");
 
   // ── the bridge, reading through the inside door ──
   bridge = spawn("node", ["scripts/mqtt-bridge.mjs"], {

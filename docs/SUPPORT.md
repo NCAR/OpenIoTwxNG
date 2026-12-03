@@ -28,7 +28,7 @@ Set one of:
 
 | Setting | Meaning |
 |---|---|
-| `SMTP_URL` | Everything in one: `smtp://user:password@smtp.example.org:587` (use `smtps://` for port 465). |
+| `SMTP_URL` | Everything in one: `smtp://user:password@smtp.example.org:587` (use `smtps://` for port 465). The same server sends the account emails (`docs/EMAIL.md`). |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE` | The same, separately. `SMTP_SECURE=1` for implicit TLS (the default for port 465). |
 | `SUPPORT_FROM` | The From address. Defaults to the SMTP user, or `no-reply@<your site's host>`. |
 

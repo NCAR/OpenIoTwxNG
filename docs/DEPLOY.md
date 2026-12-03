@@ -24,7 +24,7 @@ In production the server refuses to run with an unsafe configuration. Every sign
 **Nobody becomes an administrator by being first, or by typing an email address.** In production:
 
 - The first account to sign up is an ordinary user.
-- `SUPERADMIN_EMAILS` and `ADMIN_EMAILS` are ignored (the log says so), because a sign-up with someone else's address cannot be told from the real person until email verification exists.
+- `SUPERADMIN_EMAILS` and `ADMIN_EMAILS` only count for an address that has been **confirmed** (`docs/EMAIL.md`), because a sign-up with someone else's address cannot be told from the real person until it is.
 
 An administrator is made on purpose, by someone with access to the server:
 
@@ -75,6 +75,6 @@ An administrator is made on purpose, by someone with access to the server:
 
 ## Known limits
 
-- **Email is not verified.** There is no verification email, so an address is not proof of identity. That is why administrators are made with the command and not by address.
+- **Email is confirmed, when the site can send it.** With `SMTP_URL` set, sign-up sends a confirmation link and an unconfirmed account is limited (it cannot register stations), and "Forgot your password?" works (`docs/EMAIL.md`). Without it, none of that exists, and an address is not proof of identity. Administrators are made with the command, not by address, and a listed address only counts once confirmed.
 - **The CHORDS importer** refuses private addresses and re-checks every redirect, but it resolves the name before connecting. Run the app in a network that cannot reach internal services it should not.
 - **Node.** Use Node 22 (the image does). Vite warns on Node 20.17.

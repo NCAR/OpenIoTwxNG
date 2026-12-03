@@ -75,6 +75,22 @@ export function requireStaffTwoFactor(env: Env): boolean {
   return isProduction(env) ? value !== "0" : value === "1";
 }
 
+/** Is outgoing email set up (SMTP_URL, or SMTP_HOST)? Without it nothing can be confirmed or reset by email. */
+export function mailConfigured(env: Env): boolean {
+  return Boolean((env.SMTP_URL ?? "").trim() || (env.SMTP_HOST ?? "").trim());
+}
+
+/**
+ * Is an account limited until its email address is confirmed? Limited, not blocked: the person can sign in, save plans and
+ * look around, but cannot register stations until they follow the link in the email (see docs/EMAIL.md).
+ *
+ * It is on whenever email can actually be sent (a link nobody can receive would lock people out), and
+ * REQUIRE_VERIFIED_EMAIL=0 turns it off.
+ */
+export function requireVerifiedEmail(env: Env): boolean {
+  return mailConfigured(env) && (env.REQUIRE_VERIFIED_EMAIL ?? "").trim() !== "0";
+}
+
 /**
  * Should this account's staff role count right now? A "user" role always counts (it grants nothing extra); a staff
  * role counts when two-step sign-in is not required, or the person has enrolled.
@@ -126,6 +142,12 @@ export function configProblems(env: Env): { errors: string[]; warnings: string[]
 
   if (set("REQUIRE_STAFF_2FA") === "0") {
     warnings.push("REQUIRE_STAFF_2FA=0: administrators can act without two-step sign-in. Use this only while the second step is broken.");
+  }
+
+  if (!mailConfigured(env)) {
+    warnings.push("SMTP_URL is not set: new accounts cannot confirm their email address and nobody can reset a forgotten password by email.");
+  } else if (set("REQUIRE_VERIFIED_EMAIL") === "0") {
+    warnings.push("REQUIRE_VERIFIED_EMAIL=0: accounts can register stations without confirming their email address.");
   }
 
   if (set("SUPERADMIN_EMAILS") || set("ADMIN_EMAILS")) {

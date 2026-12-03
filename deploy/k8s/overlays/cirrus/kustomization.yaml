@@ -29,6 +29,11 @@ configMapGenerator:
       # The public address, and the only address allowed to sign in. CIRRUS names must be under k8s.ucar.edu.
       - BETTER_AUTH_URL=https://openiotwx.k8s.ucar.edu
       - SUPPORT_EMAIL=
+      # Outgoing email: the UCAR relay (no login; any sender ending in @ucar.edu; encrypted with STARTTLS, and requireTLS makes
+      # the site refuse to send if that were ever not offered). It sends the sign-up confirmation and the password-reset emails.
+      # Nothing here is secret. See docs/EMAIL.md.
+      - SMTP_URL=smtp://vdir.ucar.edu:25/?requireTLS=true
+      - SUPPORT_FROM=openiotwx-no-reply@ucar.edu
       # The planning chat's language model: the mesonet team's Ollama server (on the nwc1 cluster), reached through its internal
       # address (NCAR/mesonet-siparcs25, pull request 11). If it cannot be reached the chat falls back to keyword matching.
       - CHAT_LLM_ENDPOINT=https://ollama.mesonet.k8s.ucar.edu/v1

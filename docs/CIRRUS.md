@@ -143,11 +143,10 @@ Each assumption is one setting. Nothing here is hard-wired. (The registry, Argo 
 | Sign-in is the site's own email and password | whether UCAR single sign-on should be used | not built; a later change |
 | The chat's language model is off | whether the cluster's `ollama-server` may be used | overlay: `CHAT_LLM_ENDPOINT`, `CHAT_LLM_MODEL` |
 | Forecasts: the built-in stand-in only | whether the CREDIT results in the cluster can be read | later |
-| MQTT is not used | a public TCP port, a certificate for it, and the firewall (the mesonet broker is internal-only and anonymous, so it cannot serve stations outside NCAR) | our own TLS broker is built and tested but not switched on: `docs/MQTT.md`, `deploy/k8s/components/mqtt` |
+| MQTT is not used | the mesonet broker is internal-only and anonymous, so it cannot serve stations outside NCAR; CIRRUS has no public TCP ports, so (their suggestion) MQTT goes over secure websockets on the site's own address | our own broker is built and tested but not switched on: `docs/MQTT.md`, `deploy/k8s/components/mqtt` |
 
 ## Not covered yet
 
-- Email verification and password reset (they need an outgoing mail server).
 - Single sign-on for administrators.
 - Metrics and alerting. The pods log to standard output and answer `/api/health`; wire those into the cluster's monitoring.
 

@@ -19,12 +19,14 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DeployRouteImport } from './routes/deploy'
 import { Route as FlashRouteImport } from './routes/flash'
 import { Route as ForecastRouteImport } from './routes/forecast'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as InstrumentsDotjsonRouteImport } from './routes/instruments[.]json'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MapRouteImport } from './routes/map'
 import { Route as PlanRouteImport } from './routes/plan'
 import { Route as RaspberryPiRouteImport } from './routes/raspberry-pi'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SitesDotjsonRouteImport } from './routes/sites[.]json'
 import { Route as TrackRouteImport } from './routes/track'
 import { Route as VarsDotjsonRouteImport } from './routes/vars[.]json'
@@ -98,6 +100,11 @@ const ForecastRoute = ForecastRouteImport.update({
   path: '/forecast',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InstrumentsDotjsonRoute = InstrumentsDotjsonRouteImport.update({
   id: '/instruments.json',
   path: '/instruments.json',
@@ -126,6 +133,11 @@ const PlanRoute = PlanRouteImport.update({
 const RaspberryPiRoute = RaspberryPiRouteImport.update({
   id: '/raspberry-pi',
   path: '/raspberry-pi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitesDotjsonRoute = SitesDotjsonRouteImport.update({
@@ -250,12 +262,14 @@ export interface FileRoutesByFullPath {
   '/deploy': typeof DeployRoute
   '/flash': typeof FlashRoute
   '/forecast': typeof ForecastRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/instruments.json': typeof InstrumentsDotjsonRoute
   '/library': typeof LibraryRoute
   '/login': typeof LoginRoute
   '/map': typeof MapRoute
   '/plan': typeof PlanRoute
   '/raspberry-pi': typeof RaspberryPiRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/sites.json': typeof SitesDotjsonRoute
   '/track': typeof TrackRoute
   '/vars.json': typeof VarsDotjsonRoute
@@ -290,12 +304,14 @@ export interface FileRoutesByTo {
   '/deploy': typeof DeployRoute
   '/flash': typeof FlashRoute
   '/forecast': typeof ForecastRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/instruments.json': typeof InstrumentsDotjsonRoute
   '/library': typeof LibraryRoute
   '/login': typeof LoginRoute
   '/map': typeof MapRoute
   '/plan': typeof PlanRoute
   '/raspberry-pi': typeof RaspberryPiRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/sites.json': typeof SitesDotjsonRoute
   '/track': typeof TrackRoute
   '/vars.json': typeof VarsDotjsonRoute
@@ -331,12 +347,14 @@ export interface FileRoutesById {
   '/deploy': typeof DeployRoute
   '/flash': typeof FlashRoute
   '/forecast': typeof ForecastRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/instruments.json': typeof InstrumentsDotjsonRoute
   '/library': typeof LibraryRoute
   '/login': typeof LoginRoute
   '/map': typeof MapRoute
   '/plan': typeof PlanRoute
   '/raspberry-pi': typeof RaspberryPiRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/sites.json': typeof SitesDotjsonRoute
   '/track': typeof TrackRoute
   '/vars.json': typeof VarsDotjsonRoute
@@ -373,12 +391,14 @@ export interface FileRouteTypes {
     | '/deploy'
     | '/flash'
     | '/forecast'
+    | '/forgot-password'
     | '/instruments.json'
     | '/library'
     | '/login'
     | '/map'
     | '/plan'
     | '/raspberry-pi'
+    | '/reset-password'
     | '/sites.json'
     | '/track'
     | '/vars.json'
@@ -413,12 +433,14 @@ export interface FileRouteTypes {
     | '/deploy'
     | '/flash'
     | '/forecast'
+    | '/forgot-password'
     | '/instruments.json'
     | '/library'
     | '/login'
     | '/map'
     | '/plan'
     | '/raspberry-pi'
+    | '/reset-password'
     | '/sites.json'
     | '/track'
     | '/vars.json'
@@ -453,12 +475,14 @@ export interface FileRouteTypes {
     | '/deploy'
     | '/flash'
     | '/forecast'
+    | '/forgot-password'
     | '/instruments.json'
     | '/library'
     | '/login'
     | '/map'
     | '/plan'
     | '/raspberry-pi'
+    | '/reset-password'
     | '/sites.json'
     | '/track'
     | '/vars.json'
@@ -494,12 +518,14 @@ export interface RootRouteChildren {
   DeployRoute: typeof DeployRoute
   FlashRoute: typeof FlashRoute
   ForecastRoute: typeof ForecastRoute
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
   InstrumentsDotjsonRoute: typeof InstrumentsDotjsonRoute
   LibraryRoute: typeof LibraryRoute
   LoginRoute: typeof LoginRoute
   MapRoute: typeof MapRoute
   PlanRoute: typeof PlanRoute
   RaspberryPiRoute: typeof RaspberryPiRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   SitesDotjsonRoute: typeof SitesDotjsonRoute
   TrackRoute: typeof TrackRoute
   VarsDotjsonRoute: typeof VarsDotjsonRoute
@@ -594,6 +620,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ForecastRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/instruments.json': {
       id: '/instruments.json'
       path: '/instruments.json'
@@ -634,6 +667,13 @@ declare module '@tanstack/react-router' {
       path: '/raspberry-pi'
       fullPath: '/raspberry-pi'
       preLoaderRoute: typeof RaspberryPiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sites.json': {
@@ -818,12 +858,14 @@ const rootRouteChildren: RootRouteChildren = {
   DeployRoute: DeployRoute,
   FlashRoute: FlashRoute,
   ForecastRoute: ForecastRoute,
+  ForgotPasswordRoute: ForgotPasswordRoute,
   InstrumentsDotjsonRoute: InstrumentsDotjsonRoute,
   LibraryRoute: LibraryRoute,
   LoginRoute: LoginRoute,
   MapRoute: MapRoute,
   PlanRoute: PlanRoute,
   RaspberryPiRoute: RaspberryPiRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   SitesDotjsonRoute: SitesDotjsonRoute,
   TrackRoute: TrackRoute,
   VarsDotjsonRoute: VarsDotjsonRoute,

@@ -1,6 +1,8 @@
-# The MQTT broker (Mosquitto), its public address, its TLS certificate, and the bridge that moves readings into the app.
-# Everything here is at sync-wave 20, AFTER the app (wave 10): if the certificate or the public address is slow or refused,
-# only this part waits, and a release of the app is never held up by it.
+# The MQTT broker (Mosquitto) and the bridge that moves its readings into the app. Stations reach the broker as MQTT over
+# secure websockets on the website's own address (the ingress patch in kustomization.yaml adds the /mqtt path), so there is
+# no public port, no firewall request and no second certificate.
+# Everything here is at sync-wave 20, AFTER the app (wave 10): if anything here is slow or wrong, only this part waits, and a
+# release of the app is never held up by it.
 #
 # The logins and permissions are not in git: they are two files in the vault (kv/openiotwx/cirrus), made with
 # `node scripts/mqtt-account.mjs <name>`:   MQTT_PASSWD  (hashed passwords)   MQTT_ACL  (who may do what)
@@ -25,27 +27,7 @@ spec:
     - { secretKey: MQTT_BRIDGE_PASSWORD, remoteRef: { key: openiotwx/cirrus, property: MQTT_BRIDGE_PASSWORD } }
     - { secretKey: INGEST_BRIDGE_TOKEN, remoteRef: { key: openiotwx/cirrus, property: INGEST_BRIDGE_TOKEN } }
 ---
-# The certificate devices check when they connect (the same "incommon" issuer as the website).
-# CONFIRM with the CIRRUS team: how a certificate is proven for a name that points at a TCP service, not a website.
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: openiotwx-mqtt
-  annotations:
-    argocd.argoproj.io/sync-wave: "19"
-spec:
-  secretName: openiotwx-mqtt-tls
-  dnsNames:
-    - openiotwx-mqtt.k8s.ucar.edu # CHANGE-ME if the CIRRUS team prefers another name
-  issuerRef:
-    name: incommon
-    kind: ClusterIssuer
-  privateKey:
-    algorithm: RSA # widest support on small boards
-    size: 2048
-    rotationPolicy: Always
----
-# Inside the cluster only: the bridge's door.
+# Inside the cluster only. Port 1883 is the bridge's door; 9001 (websockets) is what the ingress sends /mqtt to.
 apiVersion: v1
 kind: Service
 metadata:
@@ -58,27 +40,7 @@ spec:
     app.kubernetes.io/component: mqtt
   ports:
     - { name: mqtt, port: 1883, targetPort: mqtt }
----
-# The public door (TLS only, port 8883). CONFIRM with the CIRRUS team: "cirrus/lb: external" is the public counterpart of
-# the "internal" label the mesonet broker uses, and the DNS name below is made from the annotation.
-apiVersion: v1
-kind: Service
-metadata:
-  name: openiotwx-mqtt-public
-  labels:
-    group: openiotwx
-    cirrus/lb: external
-  annotations:
-    argocd.argoproj.io/sync-wave: "20"
-    external-dns.alpha.kubernetes.io/hostname: openiotwx-mqtt.k8s.ucar.edu
-    external-dns.alpha.kubernetes.io/ttl: "300"
-spec:
-  type: LoadBalancer
-  selector:
-    app.kubernetes.io/name: openiotwx
-    app.kubernetes.io/component: mqtt
-  ports:
-    - { name: mqtts, port: 8883, targetPort: mqtts }
+    - { name: ws, port: 9001, targetPort: ws }
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -112,7 +74,7 @@ spec:
           image: docker.io/library/eclipse-mosquitto:2 # full name: CIRRUS nodes refuse short image names
           ports:
             - { name: mqtt, containerPort: 1883 }
-            - { name: mqtts, containerPort: 8883 }
+            - { name: ws, containerPort: 9001 }
           readinessProbe:
             tcpSocket: { port: mqtt }
             periodSeconds: 10
@@ -131,15 +93,12 @@ spec:
             - { name: config, mountPath: /mosquitto/config/mosquitto.conf, subPath: mosquitto.conf, readOnly: true }
             - { name: accounts, mountPath: /mosquitto/config/passwd, subPath: passwd, readOnly: true }
             - { name: accounts, mountPath: /mosquitto/config/acl, subPath: acl, readOnly: true }
-            - { name: tls, mountPath: /mosquitto/certs, readOnly: true }
             - { name: data, mountPath: /mosquitto/data }
       volumes:
         - name: config
           configMap: { name: openiotwx-mqtt-config }
         - name: accounts
           secret: { secretName: openiotwx-mqtt, defaultMode: 0440 } # readable by the broker's group only
-        - name: tls
-          secret: { secretName: openiotwx-mqtt-tls, defaultMode: 0440 }
         - name: data
           emptyDir: { sizeLimit: 16Mi }
 ---
