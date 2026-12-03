@@ -14,7 +14,7 @@ components:
   - ../../components/ingress
   - ../../components/postgres      # our own dedicated database, so we never touch the mesonet one
   - ../../components/externalsecret
-  # - ../../components/backup      # nightly dump: needs a storage class we know; add once confirmed
+  - ../../components/backup        # a nightly dump on its own volume, kept 14 days (a copy outside the cluster: npm run backup:pull)
   # - ../../components/networkpolicy
 
 images:
@@ -70,6 +70,12 @@ patches:
     patch: |-
       - op: add
         path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: ceph-kubepv
+  # The backup volume: the same Ceph block class (a PersistentVolumeClaim cannot change it later either).
+  - target: { kind: PersistentVolumeClaim, name: openiotwx-backups }
+    patch: |-
+      - op: add
+        path: /spec/storageClassName
         value: ceph-kubepv
   - target: { kind: Service, name: openiotwx-db }
     patch: |-

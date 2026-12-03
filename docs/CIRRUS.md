@@ -59,7 +59,6 @@ These answers are from the CIRRUS team and from the mesonet application they alr
 - The ingress class name. In their example it is `traefik-<visibility>`; check with `kubectl get ingressclass`.
 - The SecretStore name and our vault path (`CHANGE-ME` in `components/externalsecret/externalsecret.yaml`).
 - The Argo CD project name, and read access for Argo CD to this private repository (`application.cirrus.yaml`).
-- The storage class for the database volume (the cluster default is used until told otherwise), and whether to turn on the nightly `backup`.
 - Whether the registry project is public, or the namespace needs a pull secret.
 - Whether `ollama-server` may be used by the chat.
 
@@ -102,7 +101,28 @@ By hand, the same steps are `docker build -t hub.k8s.ucar.edu/openiotwx/openiotw
 - **Roll back:** revert the `newTag` commit (or use Argo CD's rollback). Migrations only add; a rollback of the code does not undo them.
 - **Logs:** `kubectl -n <ns> logs deploy/openiotwx`. A configuration problem is named in the log (`Unsafe production configuration ...`).
 - **Scale:** change `replicas` in a patch. Readings are written in batches, so each pod holds a small buffer; sign-in limits are per pod.
-- **Backups:** with the `backup` component a nightly job writes `openiotwx-<time>.dump` to its own volume and keeps 14 days; each dump is read back once before it is kept. A dump on the same cluster does not protect against losing the cluster, so also copy them elsewhere. With TimescaleDB, `pg_dump` prints warnings about "circular foreign-key constraints" on its internal `hypertable` and `chunk` tables; that is expected, and the restore steps below handle it. Restore: `pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" <file>` (with TimescaleDB, wrap it in `timescaledb_pre_restore()` and `timescaledb_post_restore()`).
+- **Backups:** two layers, because a dump kept on the same cluster does not protect against losing the cluster.
+  1. *Nightly, inside the cluster.* The `backup` component (on in the CIRRUS overlay) runs a CronJob at 03:17 UTC that writes
+     `openiotwx-<time>.dump` to its own 5 Gi `ceph-kubepv` volume (`openiotwx-backups`), reads each dump back once before keeping it, and
+     keeps 14 days. Check it: `kubectl -n openiotwx get cronjob,job`, and to run one now
+     `kubectl -n openiotwx create job --from=cronjob/openiotwx-backup backup-now` (delete that Job afterwards).
+  2. *A copy on your own computer.* `npm run backup:pull` (VPN on, kubectl signed in) streams a fresh dump out of the database pod into
+     `~/openiotwx-backups/`, outside the repository, and proves it can be read back. Do this regularly, for example weekly and before any
+     risky change. The files hold user emails and station data: keep them private and never commit them.
+
+  With TimescaleDB, `pg_dump` prints warnings about "circular foreign-key constraints" on its internal `hypertable` and `chunk` tables;
+  that is expected. **Restore into a scratch database first, never straight over the live one.** Tested on CIRRUS (2026-12-03: same tables,
+  migrations, hypertable and account after the restore):
+
+  ```
+  kubectl -n openiotwx exec openiotwx-db-0 -- createdb -U iotwx restore_test
+  kubectl -n openiotwx exec openiotwx-db-0 -- psql -U iotwx -d restore_test -c "create extension if not exists timescaledb; select timescaledb_pre_restore()"
+  kubectl -n openiotwx exec -i openiotwx-db-0 -- pg_restore -U iotwx -d restore_test --no-owner < openiotwx-<time>.dump
+  kubectl -n openiotwx exec openiotwx-db-0 -- psql -U iotwx -d restore_test -c "select timescaledb_post_restore()"
+  ```
+
+  Compare it with the live database, then `dropdb -U iotwx restore_test`. To really recover, restore the same way into a fresh database
+  and point the app at it, or ask for help: it needs the app scaled down while the data is replaced.
 - **Rotate the session secret:** change `BETTER_AUTH_SECRET`. Everyone is signed out, and CHORDS portal keys saved by users stop decrypting (they are encrypted with a key derived from it).
 
 ## What we assumed (change these when the answers are known)
