@@ -93,7 +93,7 @@ By hand, the same steps are `docker build -t hub.k8s.ucar.edu/openiotwx/openiotw
    ```
    kubectl -n <ns> exec deploy/openiotwx -- node scripts/make-admin.mjs you@ucar.edu superadmin
    ```
-   Sign in again. (Without `kubectl exec`, run the same SQL in a database console: `update profiles set role = 'superadmin' where lower(email) = lower('you@ucar.edu');`.)
+   Sign in again, open **My system** and **turn on two-step sign-in** (an authenticator app): an administrator counts as an ordinary account until it is on, so the Admin panel appears only afterwards ([TWO-FACTOR.md](TWO-FACTOR.md)). (Without `kubectl exec`, run the same SQL in a database console: `update profiles set role = 'superadmin' where lower(email) = lower('you@ucar.edu');`.)
 
 ## Day to day
 
@@ -169,7 +169,7 @@ another cluster:
    ExternalSecrets: either create the vault entry first, or leave them out of a hand-made run.
 4. Watch `kubectl -n openiotwx get pods` and `kubectl -n openiotwx logs job/openiotwx-migrate`.
 5. First administrator, after that person has signed up:
-   `kubectl -n openiotwx exec deploy/openiotwx -- node scripts/make-admin.mjs person@example.org superadmin`.
+   `kubectl -n openiotwx exec deploy/openiotwx -- node scripts/make-admin.mjs person@example.org superadmin`. They then sign in and turn on two-step sign-in before the role counts ([TWO-FACTOR.md](TWO-FACTOR.md); locked out: `scripts/reset-2fa.mjs`).
 
 Lessons from the first run on CIRRUS:
 

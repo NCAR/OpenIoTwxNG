@@ -61,6 +61,29 @@ export function isProduction(env: Env): boolean {
 }
 
 /**
+ * Must an administrator or super-administrator use two-step sign-in (an authenticator app) to act as one?
+ *
+ * Production: yes, unless REQUIRE_STAFF_2FA is "0" (an emergency switch, for when the second step itself is broken;
+ * it logs a warning). Development: only when REQUIRE_STAFF_2FA is "1", so a fresh checkout and the older test
+ * scripts can still use an admin without enrolling.
+ *
+ * Someone who holds a staff role but has not enrolled is treated as an ordinary user everywhere until they do
+ * (see `ensureProfile`), so there is no way to use the role without the second step.
+ */
+export function requireStaffTwoFactor(env: Env): boolean {
+  const value = (env.REQUIRE_STAFF_2FA ?? "").trim();
+  return isProduction(env) ? value !== "0" : value === "1";
+}
+
+/**
+ * Should this account's staff role count right now? A "user" role always counts (it grants nothing extra); a staff
+ * role counts when two-step sign-in is not required, or the person has enrolled.
+ */
+export function staffRoleApplies(role: Role, twoFactorEnabled: boolean, required: boolean): boolean {
+  return role === "user" || !required || twoFactorEnabled;
+}
+
+/**
  * What is wrong with this configuration, if it is a production one. `errors` stop the server from starting;
  * `warnings` are logged. Development has neither.
  */
@@ -100,6 +123,10 @@ export function configProblems(env: Env): { errors: string[]; warnings: string[]
   }
   const pg = set("POSTGRES_PASSWORD");
   if (pg && (pg.length < 12 || PLACEHOLDER_SECRETS.includes(pg.toLowerCase()))) warnings.push("POSTGRES_PASSWORD looks weak or is the example value.");
+
+  if (set("REQUIRE_STAFF_2FA") === "0") {
+    warnings.push("REQUIRE_STAFF_2FA=0: administrators can act without two-step sign-in. Use this only while the second step is broken.");
+  }
 
   if (set("SUPERADMIN_EMAILS") || set("ADMIN_EMAILS")) {
     warnings.push(

@@ -6,6 +6,7 @@ import { createStations, getMe, listMyStations, listPlans, listVariables, loadPl
 import { ago, useAsync } from "@/lib/platform/hooks";
 import { useDraft, type Persisted } from "@/lib/wizard/store";
 import { confirmDialog } from "@/components/confirm-dialog";
+import { TwoFactorCard } from "@/components/two-factor-card";
 
 export const Route = createFileRoute("/account")({
   head: () => ({ meta: [{ title: "My system | OpenIoTwx" }] }),
@@ -65,6 +66,8 @@ function Account() {
         ) : null}
       </div>
       {me.error ? <div className="mt-4"><Notice>{me.error}</Notice></div> : null}
+
+      {me.data ? <TwoFactorCard me={me.data} onChanged={() => void me.reload()} /> : null}
 
       {fresh.length ? (
         <section className="mt-6 grid gap-3">

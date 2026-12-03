@@ -38,7 +38,7 @@ An administrator is made on purpose, by someone with access to the server:
    or, with the connection string: `DATABASE_URL=postgres://... node scripts/make-admin.mjs person@ucar.edu superadmin`
 
    or, in a database console (pgAdmin): `update profiles set role = 'superadmin' where lower(email) = lower('person@ucar.edu');`
-3. The person signs in again (the command ends their open sessions so the new role applies at once).
+3. The person signs in again (the command ends their open sessions so the new role applies at once), opens **My system** and **turns on two-step sign-in** (an authenticator app, free). In production an administrator account counts as an ordinary one until they do, so the Admin panel appears only afterwards. See [TWO-FACTOR.md](TWO-FACTOR.md); if the second step is ever broken for everyone, `REQUIRE_STAFF_2FA=0` is the emergency switch.
 
 `node scripts/make-admin.mjs --list` shows who has a role. Every change made with the command is written to the audit log. A super-admin can then make and remove ordinary administrators in the Admin panel. Super-admins are only made with the command.
 

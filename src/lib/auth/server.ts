@@ -13,6 +13,7 @@
  * to sign in.
  */
 import { betterAuth } from "better-auth";
+import { twoFactor } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { randomBytes } from "node:crypto";
 import { Pool } from "pg";
@@ -79,6 +80,9 @@ const database = databaseUrl
 /** Session token cookie name. `__Host-` makes the browser refuse a same-named cookie that carries a Domain. */
 export const SESSION_TOKEN_COOKIE = "__Host-openiotwx.session_token";
 
+/** The short-lived cookie between "password right" and "code right" (two-step sign-in). Kept by the auth route: see cookies.ts. */
+export const TWO_FACTOR_COOKIE = "__Host-openiotwx.two_factor";
+
 export const auth = betterAuth({
   baseURL,
   secret: env("BETTER_AUTH_SECRET") ?? developmentSecret(),
@@ -101,6 +105,13 @@ export const auth = betterAuth({
       "/sign-in/email": { window: 60, max: 10 },
       "/sign-up/email": { window: 3600, max: 20 },
       "/change-password": { window: 600, max: 5 },
+      // The second step: a code is 6 digits, so guessing must be slow. (The plugin also locks an account for a while
+      // after repeated wrong codes.) Turning it on or off or making new backup codes asks for the password too.
+      "/two-factor/verify-totp": { window: 600, max: 8 },
+      "/two-factor/verify-backup-code": { window: 600, max: 8 },
+      "/two-factor/enable": { window: 600, max: 8 },
+      "/two-factor/disable": { window: 600, max: 8 },
+      "/two-factor/generate-backup-codes": { window: 600, max: 8 },
     },
   },
 
@@ -114,9 +125,21 @@ export const auth = betterAuth({
       session_data: { name: "__Host-openiotwx.session_data" },
       account_data: { name: "__Host-openiotwx.account_data" },
       dont_remember: { name: "__Host-openiotwx.dont_remember" },
+      // The short-lived cookie that carries someone between "password right" and "code right".
+      two_factor: { name: TWO_FACTOR_COOKIE },
+      trust_device: { name: "__Host-openiotwx.trust_device" },
     },
   },
 
-  // Bridges Better Auth's Set-Cookie into TanStack Start responses. Must be last.
-  plugins: [tanstackStartCookies()],
+  plugins: [
+    // Two-step sign-in with an authenticator app (6 digits, every 30 seconds) and one-time backup codes. Administrators
+    // must enrol (security/policy.ts, requireStaffTwoFactor); everyone else may. "Trust this device" is not offered.
+    twoFactor({
+      issuer: "OpenIoTwx",
+      totpOptions: { digits: 6, period: 30 },
+      backupCodeOptions: { amount: 10, length: 10 },
+    }),
+    // Bridges Better Auth's Set-Cookie into TanStack Start responses. Must be last.
+    tanstackStartCookies(),
+  ],
 });

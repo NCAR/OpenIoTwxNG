@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { configProblems, decideRole, emailList, type RoleInput } from "./policy.ts";
+import { configProblems, decideRole, emailList, requireStaffTwoFactor, staffRoleApplies, type RoleInput } from "./policy.ts";
 
 const base: RoleInput = { email: "boss@ucar.edu", emailVerified: false, superEmails: [], adminEmails: [], production: true, staffExists: false };
 
@@ -91,5 +91,37 @@ describe("a production server will not start unsafe", () => {
     const r = configProblems({ ...good, SUPERADMIN_EMAILS: "boss@ucar.edu" });
     assert.deepEqual(r.errors, []);
     assert.ok(r.warnings.some((w) => /make-admin/.test(w)));
+  });
+});
+
+describe("two-step sign-in for administrators", () => {
+  it("is required in production unless it is switched off on purpose", () => {
+    assert.equal(requireStaffTwoFactor({ NODE_ENV: "production" }), true);
+    assert.equal(requireStaffTwoFactor({ NODE_ENV: "production", REQUIRE_STAFF_2FA: "" }), true);
+    assert.equal(requireStaffTwoFactor({ NODE_ENV: "production", REQUIRE_STAFF_2FA: "1" }), true);
+    assert.equal(requireStaffTwoFactor({ NODE_ENV: "production", REQUIRE_STAFF_2FA: "0" }), false);
+    assert.equal(requireStaffTwoFactor({ NODE_ENV: "production", REQUIRE_STAFF_2FA: "false" }), true, "only the exact value 0 turns it off");
+  });
+
+  it("is optional in development, so a fresh checkout still works", () => {
+    assert.equal(requireStaffTwoFactor({}), false);
+    assert.equal(requireStaffTwoFactor({ NODE_ENV: "development" }), false);
+    assert.equal(requireStaffTwoFactor({ REQUIRE_STAFF_2FA: "1" }), true);
+    assert.equal(requireStaffTwoFactor({ REQUIRE_STAFF_2FA: "0" }), false);
+  });
+
+  it("only counts a staff role once the person has enrolled", () => {
+    assert.equal(staffRoleApplies("user", false, true), true, "a plain user is unaffected");
+    assert.equal(staffRoleApplies("admin", false, true), false, "an admin who has not enrolled is an ordinary user");
+    assert.equal(staffRoleApplies("superadmin", false, true), false);
+    assert.equal(staffRoleApplies("admin", true, true), true);
+    assert.equal(staffRoleApplies("superadmin", true, true), true);
+    assert.equal(staffRoleApplies("admin", false, false), true, "not required: the role counts as before");
+  });
+
+  it("warns when the requirement is switched off in production", () => {
+    const base = { NODE_ENV: "production", DATABASE_URL: "postgres://x", BETTER_AUTH_SECRET: "s".repeat(40), BETTER_AUTH_URL: "https://example.org" };
+    assert.ok(configProblems({ ...base, REQUIRE_STAFF_2FA: "0" }).warnings.some((w) => /REQUIRE_STAFF_2FA/.test(w)));
+    assert.ok(!configProblems(base).warnings.some((w) => /REQUIRE_STAFF_2FA/.test(w)));
   });
 });

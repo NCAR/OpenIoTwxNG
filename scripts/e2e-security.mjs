@@ -26,6 +26,7 @@
  */
 import { chromium } from "playwright";
 import { spawnSync } from "node:child_process";
+import { enrolQuick } from "./e2e-totp.mjs";
 
 const base = process.argv[2] ?? "http://localhost:8097";
 const DB = process.env.DATABASE_URL;
@@ -84,11 +85,19 @@ try {
   await boss.getByLabel("Password").fill(PASSWORD);
   await boss.getByRole("button", { name: /^sign in$/i }).click();
   await boss.waitForURL("**/account", { timeout: 25000 });
+  // In production a staff role only counts once two-step sign-in is on: the console stays shut until then.
+  await boss.getByTestId("two-factor-status").filter({ hasText: "Required" }).waitFor({ timeout: 15000 });
+  ok((await adminButton(boss).count()) === 0, "a promoted account has no Admin panel until it turns on two-step sign-in (the production default)");
+  await boss.goto(`${base}/admin`, { waitUntil: "networkidle" });
+  await boss.getByRole("heading", { name: "Turn on two-step sign-in first" }).waitFor({ timeout: 15000 });
+  ok(true, "...and /admin asks for two-step sign-in instead of opening");
+  await boss.goto(`${base}/account`, { waitUntil: "networkidle" });
+  await enrolQuick(boss, PASSWORD);
   await adminButton(boss).waitFor({ timeout: 15000 });
   await adminButton(boss).click();
   await boss.waitForURL("**/admin", { timeout: 15000 });
   await boss.getByText(/Super-admin console/).first().waitFor({ timeout: 15000 });
-  ok(true, "after signing in again the account has the Admin panel and /admin opens");
+  ok(true, "after turning on two-step sign-in the account has the Admin panel and /admin opens");
 
   await plain.goto(`${base}/admin`, { waitUntil: "networkidle" });
   ok(await notFound(plain), "a regular account gets 'Page not found' on /admin");

@@ -196,7 +196,7 @@ export const adminUserAction = createServerFn({ method: "POST" })
   .validator(
     z.object({
       userId: z.string().max(100),
-      action: z.enum(["suspend", "restore", "make_admin", "remove_admin", "revoke_sessions", "reset_password", "delete"]),
+      action: z.enum(["suspend", "restore", "make_admin", "remove_admin", "revoke_sessions", "reset_password", "reset_2fa", "delete"]),
     }),
   )
   .handler(async ({ context, data }) =>

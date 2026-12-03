@@ -1,12 +1,27 @@
 /** Platform data access (server-only). Every function here is called behind a middleware that has already verified the caller. */
 import { getSql } from "@/lib/db";
-import { decideRole, emailList, isProduction } from "@/lib/security/policy";
+import { decideRole, emailList, isProduction, requireStaffTwoFactor, staffRoleApplies } from "@/lib/security/policy";
 import { forgetKeys, ingestStats } from "./ingest.server";
 import { newStationKey, slugify } from "./keys.server";
 import { RANGES, type Range } from "./metrics";
 
 export type Role = "user" | "admin" | "superadmin";
-export type Profile = { userId: string; email: string; name: string; role: Role; suspended: boolean };
+export type Profile = {
+  userId: string;
+  email: string;
+  name: string;
+  /** The role that counts right now. A staff role without two-step sign-in (when required) counts as "user". */
+  role: Role;
+  suspended: boolean;
+  /** The role stored for the account, whether or not it counts yet. */
+  staffRole: Role;
+  /** Has this person turned on two-step sign-in (an authenticator app)? */
+  twoFactorEnabled: boolean;
+  /** Holds a staff role that is waiting for two-step sign-in: the console and staff powers stay off until they enrol. */
+  twoFactorRequired: boolean;
+  /** Staff must keep two-step sign-in on (so the page does not offer to turn it off). */
+  twoFactorMandatory: boolean;
+};
 
 /** Anyone above a plain user: may use the admin console. */
 export const isStaff = (role: Role) => role !== "user";
@@ -20,7 +35,7 @@ export const isStaff = (role: Role) => role !== "user";
  */
 export async function ensureProfile(userId: string): Promise<Profile> {
   const sql = await getSql();
-  const users = await sql<{ email: string; name: string; emailVerified: boolean | null }>`select email, name, "emailVerified" from "user" where id = ${userId}`;
+  const users = await sql<{ email: string; name: string; emailVerified: boolean | null; twoFactorEnabled: boolean | null }>`select email, name, "emailVerified", "twoFactorEnabled" from "user" where id = ${userId}`;
   const u = users[0];
   if (!u) throw new Error("Unknown user");
   const production = isProduction(process.env);
@@ -43,7 +58,21 @@ export async function ensureProfile(userId: string): Promise<Profile> {
   const rows = await sql<{ user_id: string; email: string; name: string; role: Role; suspended: boolean }>`
     select user_id, email, name, role, suspended from profiles where user_id = ${userId}`;
   const p = rows[0];
-  return { userId: p.user_id, email: p.email, name: p.name, role: p.role, suspended: p.suspended };
+  // A staff role only counts once the person has enrolled in two-step sign-in (when that is required). Until then they
+  // are an ordinary user everywhere, so the role cannot be used with a password alone; they can still enrol.
+  const enrolled = Boolean(u.twoFactorEnabled);
+  const applies = staffRoleApplies(p.role, enrolled, requireStaffTwoFactor(process.env));
+  return {
+    userId: p.user_id,
+    email: p.email,
+    name: p.name,
+    role: applies ? p.role : "user",
+    suspended: p.suspended,
+    staffRole: p.role,
+    twoFactorEnabled: enrolled,
+    twoFactorRequired: !applies,
+    twoFactorMandatory: p.role !== "user" && requireStaffTwoFactor(process.env),
+  };
 }
 
 export async function audit(actor: string | null, action: string, target: string | null, detail: object = {}) {
@@ -389,8 +418,9 @@ export async function adminStations(q: string, status: string, limit: number, of
 
 export async function adminUsers() {
   const sql = await getSql();
-  return sql<{ user_id: string; email: string; name: string; role: Role; suspended: boolean; created_at: string; stations: number; plans: number }>`
+  return sql<{ user_id: string; email: string; name: string; role: Role; suspended: boolean; created_at: string; stations: number; plans: number; two_factor: boolean }>`
     select p.user_id, p.email, p.name, p.role, p.suspended, p.created_at,
+      coalesce((select u."twoFactorEnabled" from "user" u where u.id = p.user_id), false) as two_factor,
       (select count(*) from stations s where s.owner_id = p.user_id) as stations,
       (select count(*) from plans l where l.user_id = p.user_id) as plans
     from profiles p order by p.created_at desc limit 500`;
@@ -405,6 +435,7 @@ export type UserAction =
   | "remove_admin"
   | "revoke_sessions"
   | "reset_password"
+  | "reset_2fa"
   | "delete";
 
 /**
@@ -459,6 +490,13 @@ export async function adminUserAction(
       out = { tempPassword: temp };
       break;
     }
+    case "reset_2fa":
+      // For someone who lost their phone and their backup codes: turn their second step off so they can sign in with
+      // the password and enrol again. An administrator who is reset cannot act as one until they enrol again.
+      await sql`delete from "twoFactor" where "userId" = ${userId}`;
+      await sql`update "user" set "twoFactorEnabled" = false where id = ${userId}`;
+      await sql`delete from "session" where "userId" = ${userId}`;
+      break;
     case "delete":
       await sql`delete from measurements where station_id in (select id from stations where owner_id = ${userId})`;
       await sql`delete from stations where owner_id = ${userId}`;

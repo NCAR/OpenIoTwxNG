@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { authClient, signOut } from "@/lib/auth/client";
+import { TwoFactorStep } from "@/components/two-factor-step";
+import { authClient, needsSecondStep, signOut } from "@/lib/auth/client";
 import { getMe } from "@/lib/platform/api";
 
 /**
@@ -23,6 +24,23 @@ function AdminLogin() {
   const { denied } = Route.useSearch();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(denied ? DENIED : null);
+  const [needCode, setNeedCode] = useState(false);
+
+  /** A session exists now: staff go to the console, a staff account that has not enrolled goes to set that up. */
+  async function finish() {
+    const me = await getMe().catch(() => null);
+    if (me?.twoFactorRequired) {
+      // A staff role that is waiting for two-step sign-in: the account page is where it is turned on.
+      void navigate({ to: "/account" });
+      return;
+    }
+    if (!me || me.role === "user") {
+      // Not staff: undo the sign-in so this page can't be used as a back door to a normal session.
+      await signOut("/admin/login?denied=1").catch(() => setBusy(false));
+      return;
+    }
+    void navigate({ to: "/admin" });
+  }
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -37,13 +55,22 @@ function AdminLogin() {
       setBusy(false);
       return setError(DENIED);
     }
-    const me = await getMe().catch(() => null);
-    if (!me || me.role === "user") {
-      // Not staff: undo the sign-in so this page can't be used as a back door to a normal session.
-      await signOut("/admin/login?denied=1").catch(() => setBusy(false));
+    if (needsSecondStep(res.data)) {
+      setBusy(false);
+      setNeedCode(true);
       return;
     }
-    void navigate({ to: "/admin" });
+    await finish();
+  }
+
+  if (needCode) {
+    return (
+      <main id="content" className="mx-auto grid max-w-sm px-4 py-20">
+        <p className="text-sm text-kelp-deep">Staff only</p>
+        <h1 className="mt-1 font-display text-3xl">Enter your code</h1>
+        <TwoFactorStep onDone={finish} onCancel={() => setNeedCode(false)} />
+      </main>
+    );
   }
 
   return (

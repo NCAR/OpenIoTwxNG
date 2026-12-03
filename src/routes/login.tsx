@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { authClient } from "@/lib/auth/client";
+import { TwoFactorStep } from "@/components/two-factor-step";
+import { authClient, needsSecondStep } from "@/lib/auth/client";
 
 export const Route = createFileRoute("/login")({
   head: () => ({ meta: [{ title: "Sign in | OpenIoTwx" }] }),
@@ -16,6 +17,8 @@ function Login() {
   const [mode, setMode] = useState<"in" | "up">("in");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The password was right and this account has two-step sign-in: ask for the code before a session starts.
+  const [needCode, setNeedCode] = useState(false);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -51,8 +54,23 @@ function Login() {
       setError(mode === "in" ? "Wrong email or password." : (res.error.message ?? "That didn't work. Check the details and try again."));
       return;
     }
+    if (mode === "in" && needsSecondStep(res.data)) {
+      setBusy(false);
+      setNeedCode(true);
+      return;
+    }
     // Full navigation so every server-rendered surface sees the new session.
     window.location.replace(next);
+  }
+
+  if (needCode) {
+    return (
+      <main id="content" className="mx-auto grid max-w-md px-4 py-14">
+        <p className="text-sm text-kelp-deep">Your account</p>
+        <h1 className="mt-1 font-display text-4xl">Enter your code</h1>
+        <TwoFactorStep onDone={() => window.location.replace(next)} onCancel={() => setNeedCode(false)} />
+      </main>
+    );
   }
 
   return (

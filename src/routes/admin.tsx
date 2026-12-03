@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CopyBlock, Notice, StatusDot, btnGhost } from "@/components/platform-ui";
+import { CopyBlock, Notice, StatusDot, btnGhost, btnPrimary } from "@/components/platform-ui";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import {
   adminDatabase,
@@ -53,6 +53,22 @@ function AdminGate() {
   const me = useAsync(() => getMe(), []);
   const [tab, setTab] = useState<Tab>("overview");
   if (me.loading) return <p className="mx-auto max-w-5xl px-4 py-16 text-muted">Checking access…</p>;
+  if (me.data?.twoFactorRequired) {
+    // A staff role that is waiting for two-step sign-in: the console stays shut until the account has it.
+    return (
+      <main id="content" className="mx-auto max-w-2xl px-4 py-16">
+        <p className="text-sm text-kelp-deep">{me.data.staffRole === "superadmin" ? "Super-admin console" : "Admin console"}</p>
+        <h1 className="mt-1 font-display text-3xl">Turn on two-step sign-in first</h1>
+        <p className="mt-3 text-muted">
+          Administrators sign in with a password and a 6-digit code from an authenticator app. It takes about a minute, and it is free. Until you turn it on,
+          this account works like an ordinary one.
+        </p>
+        <Link to="/account" className={`${btnPrimary} mt-6`} data-testid="set-up-two-factor">
+          Set it up
+        </Link>
+      </main>
+    );
+  }
   if (!me.data || me.data.role === "user") return <NotFoundPage />;
   return (
     <main id="content" className="mx-auto max-w-5xl px-4 py-8">
@@ -333,6 +349,7 @@ function Users({ me }: { me: Me }) {
                   {u.suspended ? (
                     <span className="ml-2 rounded-full border border-copper px-2 py-0.5 text-xs">suspended</span>
                   ) : null}
+                  {u.two_factor ? <span className="ml-2 rounded-full border border-line px-2 py-0.5 text-xs text-muted">2-step</span> : null}
                   {mine ? <span className="ml-2 text-xs text-muted">you</span> : null}
                 </p>
                 <p className="truncate text-xs text-muted">
@@ -423,6 +440,18 @@ function UserPanel({
             }
           >
             Reset password
+          </button>
+          <button
+            className={btnGhost}
+            onClick={() =>
+              run(
+                user,
+                "reset_2fa",
+                `Turn off two-step sign-in for ${user.email}? Use this when they lost their phone and their backup codes. They are signed out, and sign in with their password. ${user.role === "admin" ? "As an administrator they cannot act as one until they turn it on again." : ""}`,
+              )
+            }
+          >
+            Reset two-step sign-in
           </button>
           {isSuper ? (
             <button className={btnGhost} onClick={() => run(user, user.role === "admin" ? "remove_admin" : "make_admin")}>

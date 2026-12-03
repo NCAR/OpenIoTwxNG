@@ -44,7 +44,7 @@ client-sent one.
 | Suspend, reset password, sign out, delete **users** | no | yes | yes |
 | Manage **admins**, promote/demote | no | no | yes |
 
-Staff sign in on their own page, `/admin/login`, which is not linked from the site and is kept out of search engines; a correct password for a non-staff account is refused like a wrong one. Super-admins come from `SUPERADMIN_EMAILS`, admins from `ADMIN_EMAILS` (or are promoted in the console); if both are empty the first account becomes the super-admin. Everything staff do is written to `audit_log`.
+Staff sign in on their own page, `/admin/login`, which is not linked from the site and is kept out of search engines; a correct password for a non-staff account is refused like a wrong one. Super-admins come from `SUPERADMIN_EMAILS`, admins from `ADMIN_EMAILS` (or are promoted in the console); if both are empty the first account becomes the super-admin. Administrators must also use **two-step sign-in** (an authenticator app, free): a staff role without it counts as an ordinary account until it is on ([TWO-FACTOR.md](TWO-FACTOR.md)). Everything staff do is written to `audit_log`.
 
 **Ingest (`src/lib/platform/ingest.server.ts`).** This is the hot path and it is built so the
 database is not in the request path:
