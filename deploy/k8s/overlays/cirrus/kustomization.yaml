@@ -29,8 +29,10 @@ configMapGenerator:
       # The public address, and the only address allowed to sign in. CIRRUS names must be under k8s.ucar.edu.
       - BETTER_AUTH_URL=https://openiotwx.k8s.ucar.edu
       - SUPPORT_EMAIL=
-      # - CHAT_LLM_ENDPOINT=http://ollama-server.mesonet:11434/v1   # only if the CIRRUS team agrees to share it
-      # - CHAT_LLM_MODEL=qwen2.5:3b
+      # The planning chat's language model: the mesonet team's Ollama server (on the nwc1 cluster), reached through its internal
+      # address (NCAR/mesonet-siparcs25, pull request 11). If it cannot be reached the chat falls back to keyword matching.
+      - CHAT_LLM_ENDPOINT=https://ollama.mesonet.k8s.ucar.edu/v1
+      - CHAT_LLM_MODEL=gemma3:4b
 
 patches:
   # The public address: CIRRUS uses Traefik, certificates come from cert-manager (the "incommon" issuer) by annotation,
