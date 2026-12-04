@@ -84,10 +84,11 @@ function SetUp({ station, reporting }: { station: St; reporting: boolean }) {
   return (
     <section aria-labelledby="setup">
       <h2 id="setup" className="font-display text-2xl">
-        1. Set the station up
+        1. Check that it is reporting
       </h2>
       <p className="mt-1 max-w-2xl text-sm text-muted">
-        Give the flashed board this station's address and key. Pick whichever way your firmware sends data.
+        A board flashed from this site already has this station's address and key, so there is nothing to copy. Power it on and its first
+        reading appears here.
       </p>
 
       <div
@@ -100,10 +101,18 @@ function SetUp({ station, reporting }: { station: St; reporting: boolean }) {
             ? `Reporting. Last reading ${ago(station.last_seen_at)}, ${Object.keys(station.last_values).length} variables.`
             : "Waiting for the first reading. This checks every few seconds, so leave the page open and power the station on."}
         </p>
+        {!reporting ? (
+          <Link to="/configure" search={{ station: station.slug, from: undefined, link: undefined }} className={btnGhost}>
+            Flash a board for this station
+          </Link>
+        ) : null}
       </div>
 
-      <div className="mt-4 rounded-2xl border border-line bg-card p-5">
-        <p className="text-sm text-muted">
+      <details className="mt-4 rounded-2xl border border-line bg-card p-5">
+        <summary className="cursor-pointer text-sm font-medium transition-colors duration-150 hover:text-kelp">
+          Other ways to send data: settings, key and addresses for a board not flashed here
+        </summary>
+        <p className="mt-3 text-sm text-muted">
           The key is only shown when it is made. {key ? "Copy it into the station now." : "Make a new one to see ready-to-paste settings. The old key stops working."}
         </p>
         <button
@@ -139,13 +148,10 @@ function SetUp({ station, reporting }: { station: St; reporting: boolean }) {
             Download config.json
           </button>
         ) : null}
-        <details className="mt-4">
-          <summary className="cursor-pointer text-sm font-medium transition-colors duration-150 hover:text-kelp">Other ways to send data</summary>
-          <CopyBlock label={`Send one reading (${shellName(windows)}, any computer or board)`} text={http} />
-          <CopyBlock label="CHORDS-style address (devices already set up for CHORDS)" text={chords} />
-          <CopyBlock label="MQTT (needs the optional MQTT service)" text={mqtt} />
-        </details>
-      </div>
+        <CopyBlock label={`Send one reading (${shellName(windows)}, any computer or board)`} text={http} />
+        <CopyBlock label="CHORDS-style address (devices already set up for CHORDS)" text={chords} />
+        <CopyBlock label="MQTT (needs the optional MQTT service)" text={mqtt} />
+      </details>
     </section>
   );
 }

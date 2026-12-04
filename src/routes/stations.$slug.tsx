@@ -8,6 +8,7 @@ import { ago, useAsync } from "@/lib/platform/hooks";
 import { metricInfo, RANGES, type Range } from "@/lib/platform/metrics";
 import { cn } from "@/lib/utils";
 import { confirmDialog } from "@/components/confirm-dialog";
+import { openFlasherForStation } from "@/lib/wizard/flash-handoff";
 import { GdexPanel } from "@/components/gdex-panel";
 import { PlaceForm } from "@/components/location-fields";
 
@@ -223,20 +224,8 @@ function StationPage() {
                   return;
                 const key = await act(() => newKey({ data: { id: station.id } }));
                 if (!key) return;
-                // Hand the settings to the flasher inside this browser tab; the key is never put in the address.
-                try {
-                  sessionStorage.setItem(
-                    "iotwx_setup",
-                    JSON.stringify({
-                      device: "esp32",
-                      config: { id: station.slug.slice(0, 47), up_mode: "https", up_host: window.location.host, up_path: "/api/ingest", up_key: key },
-                    }),
-                  );
-                } catch {
-                  toast.error("This browser would not keep the settings for the flasher. Use New API key and copy it instead.");
-                  return;
-                }
-                window.location.href = `${import.meta.env.BASE_URL}flash-wizard/index.html?device=esp32&link=wifi`;
+                // The flasher gets the station name, this site and the key inside this browser tab (the key is never put in the address).
+                if (!openFlasherForStation({ slug: station.slug, key })) toast.error("This browser would not keep the settings for the flasher. Use New API key and copy it instead.");
               }}
             >
               Flash a board for this station

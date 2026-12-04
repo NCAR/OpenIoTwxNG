@@ -60,6 +60,8 @@ try {
   await page.getByText("Waiting for the first reading").waitFor();
   ok("step 3 starts out waiting for the first reading");
 
+  // The key and settings are for boards not flashed from this site, folded under "Other ways to send data".
+  await page.getByText("Other ways to send data").first().click();
   await page.getByRole("button", { name: "Make a key and show settings" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Make new key" }).click();
   const settings = await page.locator("pre").filter({ hasText: '"key": "iotwx_' }).first().innerText();

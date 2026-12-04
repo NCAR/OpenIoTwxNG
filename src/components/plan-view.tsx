@@ -16,6 +16,7 @@ import {
   TASK_GROUPS,
   buildPlan,
   flashHref,
+  configureHref,
   needsRaspberryPi,
   interimText,
   planToText,
@@ -471,7 +472,7 @@ export function PlanView() {
 
           {flashHref(plan) ? (
             <a
-              href={flashHref(plan)!}
+              href={configureHref(plan)}
               className="no-print mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-kelp px-5 text-sm font-medium text-paper transition-[filter] duration-150 not-disabled:hover:brightness-110"
             >
               Flash this plan's board

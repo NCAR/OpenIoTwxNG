@@ -15,6 +15,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AnalysisRouteImport } from './routes/analysis'
 import { Route as ChordsRouteImport } from './routes/chords'
 import { Route as CommunityRouteImport } from './routes/community'
+import { Route as ConfigureRouteImport } from './routes/configure'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DeployRouteImport } from './routes/deploy'
 import { Route as FlashRouteImport } from './routes/flash'
@@ -78,6 +79,11 @@ const ChordsRoute = ChordsRouteImport.update({
 const CommunityRoute = CommunityRouteImport.update({
   id: '/community',
   path: '/community',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfigureRoute = ConfigureRouteImport.update({
+  id: '/configure',
+  path: '/configure',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -258,6 +264,7 @@ export interface FileRoutesByFullPath {
   '/analysis': typeof AnalysisRoute
   '/chords': typeof ChordsRoute
   '/community': typeof CommunityRoute
+  '/configure': typeof ConfigureRoute
   '/contact': typeof ContactRoute
   '/deploy': typeof DeployRoute
   '/flash': typeof FlashRoute
@@ -300,6 +307,7 @@ export interface FileRoutesByTo {
   '/analysis': typeof AnalysisRoute
   '/chords': typeof ChordsRoute
   '/community': typeof CommunityRoute
+  '/configure': typeof ConfigureRoute
   '/contact': typeof ContactRoute
   '/deploy': typeof DeployRoute
   '/flash': typeof FlashRoute
@@ -343,6 +351,7 @@ export interface FileRoutesById {
   '/analysis': typeof AnalysisRoute
   '/chords': typeof ChordsRoute
   '/community': typeof CommunityRoute
+  '/configure': typeof ConfigureRoute
   '/contact': typeof ContactRoute
   '/deploy': typeof DeployRoute
   '/flash': typeof FlashRoute
@@ -387,6 +396,7 @@ export interface FileRouteTypes {
     | '/analysis'
     | '/chords'
     | '/community'
+    | '/configure'
     | '/contact'
     | '/deploy'
     | '/flash'
@@ -429,6 +439,7 @@ export interface FileRouteTypes {
     | '/analysis'
     | '/chords'
     | '/community'
+    | '/configure'
     | '/contact'
     | '/deploy'
     | '/flash'
@@ -471,6 +482,7 @@ export interface FileRouteTypes {
     | '/analysis'
     | '/chords'
     | '/community'
+    | '/configure'
     | '/contact'
     | '/deploy'
     | '/flash'
@@ -514,6 +526,7 @@ export interface RootRouteChildren {
   AnalysisRoute: typeof AnalysisRoute
   ChordsRoute: typeof ChordsRoute
   CommunityRoute: typeof CommunityRoute
+  ConfigureRoute: typeof ConfigureRoute
   ContactRoute: typeof ContactRoute
   DeployRoute: typeof DeployRoute
   FlashRoute: typeof FlashRoute
@@ -590,6 +603,13 @@ declare module '@tanstack/react-router' {
       path: '/community'
       fullPath: '/community'
       preLoaderRoute: typeof CommunityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/configure': {
+      id: '/configure'
+      path: '/configure'
+      fullPath: '/configure'
+      preLoaderRoute: typeof ConfigureRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -854,6 +874,7 @@ const rootRouteChildren: RootRouteChildren = {
   AnalysisRoute: AnalysisRoute,
   ChordsRoute: ChordsRoute,
   CommunityRoute: CommunityRoute,
+  ConfigureRoute: ConfigureRoute,
   ContactRoute: ContactRoute,
   DeployRoute: DeployRoute,
   FlashRoute: FlashRoute,

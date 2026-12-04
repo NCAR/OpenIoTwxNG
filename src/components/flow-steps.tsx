@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { buildPlan, flashHref, needsRaspberryPi } from "@/lib/wizard/plan";
+import { buildPlan, configureHref, needsRaspberryPi } from "@/lib/wizard/plan";
 import { useDraft } from "@/lib/wizard/store";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +16,7 @@ export function FlowSteps({ current, station }: { current: FlowStep; station?: s
   const answers = useDraft((s) => s.answers);
   const siteName = useDraft((s) => s.siteName);
   const plan = buildPlan(answers, siteName);
-  const configure = flashHref(plan) ?? "/flash-wizard/index.html";
+  const configure = configureHref(plan);
   const pi = needsRaspberryPi(plan);
   const search = { station };
   const items: { n: FlowStep; label: string; render: (cls: string, children: React.ReactNode) => React.ReactNode }[] = [

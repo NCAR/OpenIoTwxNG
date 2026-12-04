@@ -972,6 +972,18 @@ export function flashHref(plan: Pick<DraftPlan, "ready" | "recommendation">): st
 }
 
 /**
+ * Where "Configure" starts. A Wi-Fi station is registered first (its name, then its key), so the flasher can be filled in
+ * for it: that is the /configure page. Every other link (Ethernet, cellular, radio) goes straight to the flasher, which
+ * has no station key for them. With no plan yet, /configure is the start.
+ */
+export function configureHref(plan: Pick<DraftPlan, "ready" | "recommendation">): string {
+  const href = flashHref(plan);
+  if (!href) return "/configure";
+  const link = new URL(href, "http://x").searchParams.get("link");
+  return link === "wifi" ? "/configure?link=wifi&from=plan" : href;
+}
+
+/**
  * The Raspberry Pi gateway is part of the radio build (configuration D): it hears
  * the LoRa stations and forwards their readings. No other build uses one.
  */

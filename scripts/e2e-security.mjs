@@ -115,7 +115,7 @@ try {
   await walker.waitForTimeout(1500);
   ok(blocked.length >= 1, "control: a script from another site is blocked, and the browser reports it (so a clean run below means something)");
   blocked.length = 0;
-  const pages = ["/", "/wizard", "/plan", "/map", "/community", "/forecast", "/library", "/analysis", "/gdex", "/contact", "/login", "/account", "/deploy", "/track", "/flash", "/raspberry-pi", "/flash-wizard/index.html", "/flash-wizard/flash.html", "/stations", "/chords", "/admin"];
+  const pages = ["/", "/wizard", "/plan", "/map", "/community", "/forecast", "/library", "/analysis", "/gdex", "/contact", "/login", "/account", "/deploy", "/track", "/flash", "/configure", "/raspberry-pi", "/flash-wizard/index.html", "/flash-wizard/flash.html", "/stations", "/chords", "/admin"];
   for (const p of pages) {
     await walker.goto(base + p, { waitUntil: "load", timeout: 30000 }).catch(() => {});
     await walker.waitForTimeout(1200);

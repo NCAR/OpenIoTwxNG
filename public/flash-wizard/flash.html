@@ -375,6 +375,10 @@
   } from './js/rp2040-flasher.js?v=8';
 
   const setup  = JSON.parse(sessionStorage.getItem('iotwx_setup') || '{}');
+  // Open Deploy and Publish on the station this board was set up for (not just the first one in the account).
+  if (typeof setup.station === 'string' && setup.station) {
+    for (const link of document.querySelectorAll('a[href="/deploy"]')) link.href = '/deploy?station=' + encodeURIComponent(setup.station);
+  }
   const device = setup.device;
   const config = setup.config;
 

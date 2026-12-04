@@ -405,7 +405,7 @@
     <!-- ══════════════ ESP32 ATOM LITE FIELDS ══════════════ -->
     <div class="device-fields" id="esp32Fields">
 
-      <div class="section">
+      <div class="section" id="espLocSection">
         <div class="section-header">
           <span class="section-icon">📍</span>
           <span class="section-title">Station Location</span>
@@ -775,6 +775,11 @@
     if (loc.longitude !== undefined && loc.longitude !== null) document.getElementById('esp_longitude').value = loc.longitude;
     if (loc.elevation !== undefined && loc.elevation !== null) document.getElementById('esp_altitude').value = loc.elevation;
   }
+  // Set up from a registered station: it already has its name and place, so there is no location to enter here.
+  if (saved.device === 'esp32' && saved.station) {
+    const loc = document.getElementById('espLocSection');
+    if (loc) loc.style.display = 'none';
+  }
   if (saved.device === 'esp32' && saved.config) {
     const c = saved.config;
     const map = {
@@ -1108,7 +1113,7 @@
 
         sessionStorage.setItem(
           'iotwx_setup',
-          JSON.stringify({ device: 'esp32', config, location: { latitude, longitude, elevation } })
+          JSON.stringify({ device: 'esp32', ...(saved.station ? { station: saved.station } : {}), config, location: { latitude, longitude, elevation } })
         );
       } catch (error) {
         themedAlert(error.message);

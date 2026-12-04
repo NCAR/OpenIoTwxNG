@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/lib/auth/client";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { buildPlan, flashHref } from "@/lib/wizard/plan";
+import { buildPlan, configureHref } from "@/lib/wizard/plan";
 import { useDraft } from "@/lib/wizard/store";
 import { cn } from "@/lib/utils";
 
@@ -129,7 +129,7 @@ export function SiteHeader() {
   const answers = useDraft((state) => state.answers);
   const siteName = useDraft((state) => state.siteName);
   // With a finished plan, Flash opens the wizard already set to the plan's board.
-  const flash = flashHref(buildPlan(answers, siteName)) ?? "/flash-wizard/index.html";
+  const flash = configureHref(buildPlan(answers, siteName));
   const [open, setOpen] = useState(false);
   const [logoHover, setLogoHover] = useState(false);
   const [phraseNo, setPhraseNo] = useState(0);
