@@ -102,6 +102,7 @@ HardwareSerial soilSerial(1);   // UART1 -> Port C
 HardwareSerial windSerial(2);   // UART2 -> Port B
 
 unsigned long last_millis = 0;
+bool first_cycle = true;  // measure once right after boot, then every publish_interval
 unsigned long start_millis = 0;
 
 // DEVICES ATTACHED
@@ -665,6 +666,21 @@ bool validateConfigDocument(JsonDocument& doc) {
   if (!optionalConfigText(doc["iotwx_mq_path"], 1, 63)) return false;
   if (!optionalConfigText(doc["iotwx_mq_user"], 0, 31)) return false;
   if (!optionalConfigText(doc["iotwx_mq_pwd"], 0, 63)) return false;
+
+  // Optional: upload over HTTPS to the website with the station key (instead of a broker). All absent = as before.
+  //   iotwx_up "https"   iotwx_up_host the site's address   iotwx_up_path "/api/ingest"   iotwx_up_key the station key
+  if (!optionalConfigText(doc["iotwx_up"], 0, 5)) return false;
+  if (!optionalConfigText(doc["iotwx_up_host"], 0, 63)) return false;
+  if (!optionalConfigText(doc["iotwx_up_path"], 1, 63)) return false;
+  if (!optionalConfigText(doc["iotwx_up_key"], 0, 63)) return false;
+  const char* upMode = doc["iotwx_up"] | "";
+  if (upMode[0] != '\0') {
+    if (strcmp(upMode, "https") != 0) return false;
+    const char* upHost = doc["iotwx_up_host"] | "";
+    const char* upPath = doc["iotwx_up_path"] | "/api/ingest";
+    const char* upKey = doc["iotwx_up_key"] | "";
+    if (upHost[0] == '\0' || upKey[0] == '\0' || upPath[0] != '/') return false;
+  }
   const char* mqPath = doc["iotwx_mq_path"] | "/mqtt";
   if (mqPath[0] != '/') return false;
 
@@ -774,6 +790,11 @@ void synchronizeIoTwxNvs(JsonDocument& doc) {
   store_data_to_nvs("iotwx_mq_path", doc["iotwx_mq_path"] | "/mqtt");
   store_data_to_nvs("iotwx_mq_user", doc["iotwx_mq_user"] | "");
   store_data_to_nvs("iotwx_mq_pwd", doc["iotwx_mq_pwd"] | "");
+  // HTTPS upload (empty = off), written every time for the same reason: an old key must not outlive a new setup.
+  store_data_to_nvs("iotwx_up", doc["iotwx_up"] | "");
+  store_data_to_nvs("iotwx_up_host", doc["iotwx_up_host"] | "");
+  store_data_to_nvs("iotwx_up_path", doc["iotwx_up_path"] | "/api/ingest");
+  store_data_to_nvs("iotwx_up_key", doc["iotwx_up_key"] | "");
 }
 
 
@@ -1165,9 +1186,10 @@ void setup() {
 
 
 void loop() {
-  if (millis() - last_millis > publish_interval * 60 * 1000) {
+  if (first_cycle || millis() - last_millis > publish_interval * 60 * 1000) {
     Serial.println("[info]: measuring");
 
+    first_cycle = false;
     last_millis = millis();
 
     // start measurements

@@ -25,6 +25,16 @@ Everything is optional: a device with none of the new settings behaves exactly a
   client name of its own (`esp32-<chip id>`, it used to be `esp32` for every board). Fixes: a missing stored setting no longer returns
   garbage, a password is never printed on the serial port, and the message buffer cannot overflow. **Wi-Fi only**: Ethernet/PoE stays on
   plain MQTT. **Not yet compiled or run on a board** (see below).
+- **Atom Lite, HTTPS upload (the default the flasher now offers):** instead of a broker, the board sends each cycle's readings in one
+  request, `POST https://<site>/api/ingest` with the station key in `x-api-key` and `{"values":{"bme680_temperature":23.4,...}}` (metric
+  name = last two parts of the sensor path, as the MQTT bridge names them; the site stamps the time). The site's certificate is always
+  checked against the core's authorities (so the clock is awaited first), the key is never printed, and a 401 is reported as "flash the
+  board again". New optional settings `iotwx_up` (`https`), `iotwx_up_host`, `iotwx_up_path`, `iotwx_up_key`; all absent = as before. Wi-Fi
+  only. Uses ESP-IDF's `esp_http_client`. The library also prints the DNS servers the network gave it and tests three lookups
+  after joining Wi-Fi (a diagnosis aid; remove when the DNS question is closed). Every cycle also reports `wifi_rssi` (Wi-Fi signal
+  strength), so a station with no sensor attached still reports, and the board measures once right after boot, then every publish
+  interval. **Compiled, and run on an Atom Lite on 2026-12-04 over a phone hotspot: the site accepted the upload.** Not seen working on
+  a network whose DNS refuses the board (see the one that failed lookups during testing).
 - **Pi gateway:** `mqtt_setup.py` reads `transport`, `ws_path`, `tls`, `username` and `keepalive` from `pi_config.json`; the password comes
   from the service's environment (`/etc/lora-gateway.env`). Tested against a real broker with this site's settings; unit tests in
   `test_mqtt_setup.py` (`python -m unittest test_mqtt_setup`, needs `paho-mqtt==2.1.0`).

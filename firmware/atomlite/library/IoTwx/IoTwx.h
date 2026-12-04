@@ -60,6 +60,20 @@ class IoTwx {
     bool         useWebsocket() const { return mqtt_ws && wifi_conn; }
     void         connectMQTTWebsocket();
 
+    // HTTPS upload to the website with the station key (setting iotwx_up = "https"). The readings of one cycle are
+    // collected and sent in one request when the cycle ends. It needs Wi-Fi. No broker is involved.
+    bool         http_up    = false;
+    const char*  up_host    = "";
+    const char*  up_path    = "/api/ingest";
+    const char*  up_key     = "";
+    bool         useHttps() const { return http_up && wifi_conn; }
+    char         batch[3072];
+    size_t       batchLen   = 0;
+    int          batchCount = 0;
+    void         waitForClock();
+    void         batchAdd(const char* sensor, float m);
+    void         flushHttps();
+
     public:
         IoTwx();
         IoTwx(bool flag);

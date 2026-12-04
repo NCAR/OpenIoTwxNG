@@ -208,6 +208,40 @@ function StationPage() {
               New API key
             </button>
             ) : null}
+            {station.source === "device" && canEdit ? (
+            <button
+              className={btnPrimary}
+              onClick={async () => {
+                if (
+                  station.last_seen_at &&
+                  !(await confirmDialog({
+                    title: "Flash a board with a new key?",
+                    message: "This makes a new key for the station. A board flashed earlier stops uploading until it is flashed again.",
+                    confirmLabel: "Continue",
+                  }))
+                )
+                  return;
+                const key = await act(() => newKey({ data: { id: station.id } }));
+                if (!key) return;
+                // Hand the settings to the flasher inside this browser tab; the key is never put in the address.
+                try {
+                  sessionStorage.setItem(
+                    "iotwx_setup",
+                    JSON.stringify({
+                      device: "esp32",
+                      config: { id: station.slug.slice(0, 47), up_mode: "https", up_host: window.location.host, up_path: "/api/ingest", up_key: key },
+                    }),
+                  );
+                } catch {
+                  toast.error("This browser would not keep the settings for the flasher. Use New API key and copy it instead.");
+                  return;
+                }
+                window.location.href = `${import.meta.env.BASE_URL}flash-wizard/index.html?device=esp32&link=wifi`;
+              }}
+            >
+              Flash a board for this station
+            </button>
+            ) : null}
             <button
               className={btnGhost}
               onClick={async () => {
@@ -381,9 +415,9 @@ function GatewayPanel({ station, onSave }: { station: StationData; onSave: (gate
   const input = "min-h-10 w-full rounded-lg border border-line bg-paper px-3 text-sm";
   const [value, setValue] = useState(station.gateway_id ?? "");
   return (
-    <section className="mt-4 rounded-xl border border-line bg-paper-deep p-4">
-      <h3 className="font-display text-lg">MQTT device ID</h3>
-      <p className="mt-1 text-sm text-muted">
+    <details className="mt-4 rounded-xl border border-line bg-paper-deep p-4">
+      <summary className="cursor-pointer font-display text-lg">Advanced: MQTT device ID</summary>
+      <p className="mt-2 text-sm text-muted">
         For stations that publish over MQTT instead of uploading with a key. An Atom Lite: enter its device ID (the ID you gave
         the flasher, like <code>m5atom/esp32/aabbffee</code>). A radio station heard by a Raspberry Pi gateway: enter the station
         id the gateway reports (the part after <code>sensors/</code> on the MQTT topic). Its readings will land here.
@@ -397,6 +431,6 @@ function GatewayPanel({ station, onSave }: { station: StationData; onSave: (gate
           Save device ID
         </button>
       </div>
-    </section>
+    </details>
   );
 }

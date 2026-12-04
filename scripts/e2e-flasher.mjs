@@ -27,10 +27,12 @@ try {
   // Step 1 → step 2.
   await page.goto(`${base}/flash-wizard/index.html?device=esp32&link=wifi&from=plan`, { waitUntil: "domcontentloaded" });
   await page.getByText("From your plan").waitFor();
+  await page.locator("#espAdvToggle").click();   // device id and topic are under Advanced
   await page.locator("#esp_id").fill("m5atom/esp32/e2e");
   await page.locator("#esp_topic").fill("ncar/iotwx/test/station000");
   await page.locator("#esp_wifi_ssid").fill("Test Network");
-  await page.locator("#esp_mq_ip").fill("iotwx.ucar.edu");
+  // The form now sends readings to this site by default, which needs a station key (not a broker host).
+  await page.locator("#esp_up_key").fill("iotwx_" + "B".repeat(32));
   await page.locator("#configForm button[type=submit]").first().click();
   await page.waitForURL((u) => u.pathname.endsWith("/flash.html"), { timeout: 15000 });
   ok("Configure leads to the Flash step (no more 404)");

@@ -29,6 +29,7 @@
 #include <NTPClient.h>
 #include "mqtt_client.h"     // ESP-IDF's MQTT client (part of the ESP32 Arduino core): MQTT over websockets and TLS
 #include "esp_crt_bundle.h"  // the certificate authorities the core ships, to check the broker's certificate
+#include "esp_http_client.h" // ESP-IDF's HTTP client: the HTTPS upload to the website
 
 MQTTClient       mqttClient;
 WiFiUDP          ntpUDP;
@@ -366,6 +367,12 @@ IoTwx::IoTwx(bool bt_config_status) {
     mqtt_path   = read_optional_nvs("iotwx_mq_path", "/mqtt");
     mqtt_ws     = strcmp(read_optional_nvs("iotwx_mq_ws", "0"), "1") == 0;
     mqtt_tls    = strcmp(read_optional_nvs("iotwx_mq_tls", "1"), "0") != 0;
+    // Optional: upload over HTTPS to the website with the station key instead of using a broker (never printed).
+    http_up     = strcmp(read_optional_nvs("iotwx_up", ""), "https") == 0;
+    up_host     = read_optional_nvs("iotwx_up_host", "");
+    up_path     = read_optional_nvs("iotwx_up_path", "/api/ingest");
+    up_key      = read_optional_nvs("iotwx_up_key", "");
+    if (http_up && !wifi_conn) Serial.println("[warn]: HTTPS upload needs Wi-Fi; it is off on Ethernet");
     if (mqtt_ws && !wifi_conn) Serial.println("[warn]: MQTT over websockets needs Wi-Fi; using plain MQTT on Ethernet");
     // poe_mac     = (byte [])read_data_from_nvs("iotwx_poe_mac");
 
@@ -401,6 +408,10 @@ IoTwx::IoTwx(const char* dev_id, const char* ssid,
  *
  */
 void IoTwx::publishMQTTMeasurement(const char* topic, const char* sensor, float m, long offset) {
+    if (useHttps()) {   // collected now, sent in one request when the cycle ends (disconnectMQTT)
+        batchAdd(sensor, m);
+        return;
+    }
     char data[192] = {0};
     time_t t;
     struct tm timeinfo;  
@@ -442,7 +453,116 @@ void IoTwx::publishMQTTMeasurement(const char* topic, const char* sensor, float 
     delay(750);
 }
 
+/** Wait (at most 30 s) for the network time: the site's certificate is only valid at certain times. */
+void IoTwx::waitForClock() {
+  retry_count = 0;
+  while (time(nullptr) < 1700000000 && retry_count < 60) {
+    delay(500);
+    retry_count++;
+  }
+  if (time(nullptr) < 1700000000) Serial.println("[warn]: network time not set; the site's certificate may be refused");
+}
+
+/**
+ * Add one reading to the batch that goes to the site as {"values":{"bme680_temperature":23.4, ...}}.
+ * The metric name is the last two parts of the sensor path (grove/i2c/bme680/temperature -> bme680_temperature),
+ * the same naming the MQTT bridge uses. The site stamps the readings with the time it receives them.
+ */
+void IoTwx::batchAdd(const char* sensor, float m) {
+  if (m != m || m > 3.0e38f || m < -3.0e38f) {   // not a number, or infinite
+    Serial.println("[warn]: skipping a reading that is not a number");
+    return;
+  }
+  char name[64];
+  const char* last = strrchr(sensor, '/');
+  if (last == nullptr) {
+    snprintf(name, sizeof(name), "%s", sensor);
+  } else {
+    const char* prev = last;
+    while (prev > sensor && *(prev - 1) != '/') prev--;
+    snprintf(name, sizeof(name), "%.*s_%s", (int)(last - prev), prev, last + 1);
+  }
+  char entry[96];
+  int n = snprintf(entry, sizeof(entry), "%s\"%s\":%.7g", batchCount ? "," : "", name, (double)m);
+  if (n <= 0 || n >= (int)sizeof(entry)) return;
+  if (batchLen == 0) batchLen = snprintf(batch, sizeof(batch), "{\"values\":{");
+  if (batchLen + n + 3 >= sizeof(batch)) {       // full: send what we have, and start a new batch
+    flushHttps();
+    batchLen = snprintf(batch, sizeof(batch), "{\"values\":{");
+    n = snprintf(entry, sizeof(entry), "\"%s\":%.7g", name, (double)m);
+  }
+  memcpy(batch + batchLen, entry, n);
+  batchLen += n;
+  batch[batchLen] = '\0';
+  batchCount++;
+  Serial.print("[info]: queued "); Serial.print(name); Serial.print(" = "); Serial.println(m);
+}
+
+/**
+ * Send the batch to https://<up_host><up_path> with the station key in the x-api-key header. The site's certificate is
+ * always checked (against the authorities built into the ESP32 core). Never prints the key.
+ */
+void IoTwx::flushHttps() {
+  if (batchCount == 0) return;
+  if (batchLen + 3 < sizeof(batch)) {
+    batch[batchLen++] = '}';
+    batch[batchLen++] = '}';
+    batch[batchLen] = '\0';
+  }
+  char url[160];
+  snprintf(url, sizeof(url), "https://%s%s", up_host, up_path);
+  Serial.print("[info]: uploading "); Serial.print(batchCount); Serial.print(" readings to "); Serial.println(url);
+
+  for (int attempt = 1; attempt <= 3; attempt++) {
+    esp_http_client_config_t cfg = {};
+    cfg.url = url;
+    cfg.method = HTTP_METHOD_POST;
+    cfg.transport_type = HTTP_TRANSPORT_OVER_SSL;
+    cfg.crt_bundle_attach = esp_crt_bundle_attach;
+    cfg.timeout_ms = 15000;
+    cfg.disable_auto_redirect = true;
+    cfg.max_authorization_retries = -1;
+    esp_http_client_handle_t client = esp_http_client_init(&cfg);
+    if (client == nullptr) {
+      Serial.println("[warn]: could not start the HTTPS client");
+      break;
+    }
+    esp_http_client_set_header(client, "x-api-key", up_key);
+    esp_http_client_set_header(client, "content-type", "application/json");
+    esp_http_client_set_post_field(client, batch, (int)batchLen);
+    esp_err_t err = esp_http_client_perform(client);
+    int status = esp_http_client_get_status_code(client);
+    esp_http_client_cleanup(client);
+
+    if (err == ESP_OK && status == 202) {
+      Serial.println("[info]: upload accepted");
+      blink_led(LED_OK, LED_SLOW);
+      break;
+    }
+    if (err == ESP_OK && status == 401) {
+      Serial.println("[warn]: the site refused the station key (401): flash the board again from the station page");
+      blink_led(LED_FAIL, LED_MED);
+      break;
+    }
+    if (err == ESP_OK && status >= 400 && status < 500 && status != 429) {
+      Serial.print("[warn]: the site refused the upload (HTTP "); Serial.print(status); Serial.println(")");
+      blink_led(LED_FAIL, LED_MED);
+      break;
+    }
+    Serial.print("[warn]: upload attempt "); Serial.print(attempt); Serial.print(" failed (");
+    if (err != ESP_OK) Serial.print(esp_err_to_name(err)); else Serial.print(status);
+    Serial.println(")");
+    if (attempt < 3) delay(5000 * attempt);
+  }
+  batchLen = 0;
+  batchCount = 0;
+}
+
 void IoTwx::disconnectMQTT() {
+  if (useHttps()) {   // the cycle is over: send what was collected
+    flushHttps();
+    return;
+  }
   if (useWebsocket()) {
     if (wsClient != nullptr) {
       // let the readings still waiting for the broker's confirmation go through (at most five seconds)
@@ -535,6 +655,36 @@ void IoTwx::establishCommunications() {
     }
     Serial.println("\n[info]: wifi connection SUCCESS");
 
+    // Some networks hand out no usable DNS server, and then every name lookup (the clock, the broker) fails. Say which
+    // address and DNS server the network gave us, and keep a public server as the fallback.
+    {
+      IPAddress dnsGiven = WiFi.dnsIP(0);
+      Serial.print("[info]: IP "); Serial.print(WiFi.localIP());
+      Serial.print("  gateway "); Serial.print(WiFi.gatewayIP());
+      Serial.print("  DNS "); Serial.println(dnsGiven);
+      // The board has an IPv4 address only, so an IPv6 DNS server (some routers announce one) can never be reached. Use the
+      // first IPv4 server the network gave us; failing that the router itself (it forwards DNS); then a public server.
+      IPAddress dnsUse = IPAddress(0, 0, 0, 0);
+      for (uint8_t i = 0; i < 3 && dnsUse == IPAddress(0, 0, 0, 0); i++) {
+        IPAddress c = WiFi.dnsIP(i);
+        if (c.type() == IPv4 && c != IPAddress(0, 0, 0, 0)) dnsUse = c;
+      }
+      if (dnsUse == IPAddress(0, 0, 0, 0)) dnsUse = WiFi.gatewayIP();
+      WiFi.setDNS(dnsUse, IPAddress(8, 8, 8, 8));
+      Serial.print("[info]: using DNS "); Serial.print(dnsUse); Serial.println(" then 8.8.8.8");
+      // Diagnosis: can this board look names up at all, and which servers does it end up with?
+      Serial.print("[info]: DNS servers now: ");
+      for (uint8_t i = 0; i < 3; i++) { Serial.print(WiFi.dnsIP(i)); Serial.print("  "); }
+      Serial.println();
+      const char *probe[] = {"openiotwx.k8s.ucar.edu", "pool.ntp.org", "google.com"};
+      for (const char *name : probe) {
+        IPAddress found;
+        int ok = WiFi.hostByName(name, found);
+        Serial.print("[info]: lookup "); Serial.print(name); Serial.print(" -> ");
+        if (ok == 1) Serial.println(found); else { Serial.print("FAILED ("); Serial.print(ok); Serial.println(")"); }
+      }
+    }
+
     if (!useWebsocket()) mqttClient.begin(mqtt_server, mqtt_port, networkClient);
 
     // configure time client for network time on mesurement submit
@@ -584,6 +734,17 @@ void IoTwx::establishCommunications() {
   }
 
   Serial.print("\n[info]: NTP time is set (");  Serial.print(timeSetFlag); Serial.println(")");
+
+  // HTTPS upload: nothing to connect. The readings are sent in one request at the end of the cycle.
+  if (useHttps()) {
+    waitForClock();
+    batchLen = 0;
+    batchCount = 0;
+    // A reading that does not depend on any sensor, so the station reports in every cycle (also with no sensor attached,
+    // or when the sensors fail) and the site can tell the board is alive and how good its Wi-Fi signal is.
+    batchAdd("wifi/rssi", (float)WiFi.RSSI());
+    return;
+  }
 
   // connect to MQTT, over websockets when configured to
   if (useWebsocket()) {

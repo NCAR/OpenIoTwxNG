@@ -161,6 +161,7 @@ try {
 
   // A Raspberry Pi gateway: no key on the wire, the station is found by the id its owner entered.
   const GW = `PI-${stamp}`;
+  await page.getByText("Advanced: MQTT device ID").click();   // the device ID box is folded under Advanced
   await page.getByLabel("Device ID").fill(GW);
   await page.getByRole("button", { name: "Save device ID" }).click();
   await page.getByText("Device ID saved").waitFor({ timeout: 15000 });

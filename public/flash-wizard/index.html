@@ -208,7 +208,9 @@
     }
     .btn-small:hover:not(:disabled) { border-color: var(--accent); background: rgba(88,166,255,0.1); }
     .btn-small:disabled { opacity: 0.45; cursor: not-allowed; }
-    .loc-note { font-size: 12px; color: var(--muted); min-height: 16px; margin: -4px 0 12px; }
+    .loc-tools { margin-bottom: 8px; }
+    .loc-note { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+    .loc-note:empty { display: none; }
     .loc-note.bad { color: var(--danger); }
   </style>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -403,34 +405,6 @@
     <!-- ══════════════ ESP32 ATOM LITE FIELDS ══════════════ -->
     <div class="device-fields" id="esp32Fields">
 
-      <div class="dropzone" id="esp32Dropzone">
-        <input type="file" id="esp32FileInput" accept=".json,application/json" style="display:none;" />
-        <div class="dropzone-icon">📄</div>
-        <div class="dropzone-text">Drag &amp; drop your ESP32 Atom Lite <span class="code" style="font-family:var(--font-mono);">config.json</span> — or input manually below</div>
-        <div class="dropzone-filename" id="esp32DropFilename"></div>
-        <div class="dropzone-error" id="esp32DropError"></div>
-      </div>
-
-      <div class="section">
-        <div class="section-header">
-          <span class="section-icon">🏷️</span>
-          <span class="section-title">Station Identity</span>
-          <span class="section-desc">MQTT device ID &amp; topic</span>
-        </div>
-        <div class="section-body">
-          <div class="field">
-            <label>Device ID <span class="req">*</span></label>
-            <input type="text" id="esp_id" placeholder="e.g. m5atom/esp32/aabbffee" maxlength="47" />
-            <span class="field-hint">Unique identifier for this station — appears in every published payload</span>
-          </div>
-          <div class="field">
-            <label>MQTT Topic <span class="req">*</span></label>
-            <input type="text" id="esp_topic" placeholder="e.g. ncar/iotwx/co/boulder/station000" maxlength="95" />
-            <span class="field-hint">Full topic path this station publishes measurements to</span>
-          </div>
-        </div>
-      </div>
-
       <div class="section">
         <div class="section-header">
           <span class="section-icon">📍</span>
@@ -497,6 +471,22 @@
 
       <div class="section">
         <div class="section-header">
+          <span class="section-icon">☁️</span>
+          <span class="section-title">Where the readings go</span>
+          <span class="section-desc">This site, encrypted. Only the station key is needed</span>
+        </div>
+        <div class="section-body">
+          <div id="httpsFields">
+            <div class="field">
+              <label>Station key <span class="req">*</span></label>
+              <input type="password" id="esp_up_key" maxlength="63" autocomplete="new-password" placeholder="iotwx_… (filled in when you start from your station page)" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section" id="mqttSection">
+        <div class="section-header">
           <span class="section-icon">📡</span>
           <span class="section-title">MQTT Broker</span>
           <span class="section-desc">Where measurements get published</span>
@@ -542,7 +532,7 @@
         <div class="section-header">
           <span class="section-icon">⚙️</span>
           <span class="section-title">Advanced</span>
-          <span class="section-desc">Timing &amp; hardware — defaults work for most setups</span>
+          <span class="section-desc">Station identity, where readings go, timing &amp; hardware — defaults work for most setups</span>
         </div>
         <div class="section-body">
           <button type="button" class="advanced-toggle" id="espAdvToggle">
@@ -551,6 +541,45 @@
           </button>
           <div class="advanced-section" id="espAdvSection">
             <div style="display:grid;gap:16px;margin-top:8px;">
+              <div class="dropzone" id="esp32Dropzone">
+                <input type="file" id="esp32FileInput" accept=".json,application/json" style="display:none;" />
+                <div class="dropzone-icon">📄</div>
+                <div class="dropzone-text">Drag &amp; drop your ESP32 Atom Lite <span class="code" style="font-family:var(--font-mono);">config.json</span> — or input manually</div>
+                <div class="dropzone-filename" id="esp32DropFilename"></div>
+                <div class="dropzone-error" id="esp32DropError"></div>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label>Device ID</label>
+                  <input type="text" id="esp_id" placeholder="leave empty: a unique one is made for this board" maxlength="47" />
+                  <span class="field-hint">Unique identifier for this board. Left empty, the flasher makes one (atom-xxxxxxxx)</span>
+                </div>
+                <div class="field">
+                  <label>MQTT Topic</label>
+                  <input type="text" id="esp_topic" placeholder="leave empty unless you use an MQTT broker" maxlength="95" />
+                  <span class="field-hint">Only used when readings go to an MQTT broker</span>
+                </div>
+              </div>
+              <div class="field">
+                <label>Send readings to</label>
+                <select id="esp_dest">
+                  <option value="https" selected>This site, encrypted (HTTPS upload with your station key)</option>
+                  <option value="mqtt">An MQTT broker (your own, or a gateway setup)</option>
+                </select>
+              </div>
+              <div id="httpsAdv">
+                <div class="field-row">
+                  <div class="field">
+                    <label>Site address</label>
+                    <input type="text" id="esp_up_host" maxlength="63" />
+                  </div>
+                  <div class="field">
+                    <label>Upload path</label>
+                    <input type="text" id="esp_up_path" value="/api/ingest" maxlength="63" />
+                  </div>
+                </div>
+                <p id="espUpWarn" style="display:none;margin:8px 0 0;font-size:13px;">The readings will go to this address, not to openiotwx.k8s.ucar.edu, and it must hold a station key from that site.</p>
+              </div>
               <div class="field-row-3">
                 <div class="field">
                   <label>Publish interval (min)</label>
@@ -763,7 +792,26 @@
       }
     }
     if (c.mq_ws === '1') document.getElementById('esp_mq_mode').value = 'wss';
+    // A saved setup that names a broker (and no HTTPS upload) was a broker setup: keep it that way.
+    if (c.up_mode === 'https') document.getElementById('esp_dest').value = 'https';
+    else if (c.mq_ip) document.getElementById('esp_dest').value = 'mqtt';
+    for (const [elId, key] of [['esp_up_key', 'up_key'], ['esp_up_host', 'up_host'], ['esp_up_path', 'up_path']]) {
+      if (c[key] !== undefined) document.getElementById(elId).value = c[key];
+    }
   }
+  // The site address defaults to the site this page is served from.
+  if (!document.getElementById('esp_up_host').value) document.getElementById('esp_up_host').value = window.location.host;
+  function applyDestination() {
+    const https = document.getElementById('esp_dest').value === 'https';
+    document.getElementById('httpsFields').style.display = https ? '' : 'none';
+    document.getElementById('httpsAdv').style.display = https ? '' : 'none';
+    document.getElementById('mqttSection').style.display = https ? 'none' : '';
+    const host = document.getElementById('esp_up_host').value.trim();
+    document.getElementById('espUpWarn').style.display = host && host !== 'openiotwx.k8s.ucar.edu' ? '' : 'none';
+  }
+  document.getElementById('esp_dest').addEventListener('change', applyDestination);
+  document.getElementById('esp_up_host').addEventListener('input', applyDestination);
+  applyDestination();
 
   function validateConfigText(value, label, minBytes, maxBytes) {
     const bytes = new TextEncoder().encode(value).byteLength;
@@ -896,24 +944,38 @@
 
     } else {
       try {
-        const id = validateConfigText(
-          document.getElementById('esp_id').value.trim(),
-          'Device ID',
-          1,
-          47
-        );
-        const topic = validateConfigText(
-          document.getElementById('esp_topic').value.trim(),
-          'MQTT topic',
-          1,
-          95
-        );
-        const mq_ip = validateConfigText(
-          document.getElementById('esp_mq_ip').value.trim(),
-          'MQTT broker host',
-          1,
-          63
-        );
+        let idText = document.getElementById('esp_id').value.trim();
+        if (!idText) {
+          // No ID typed: make a unique one for this board (32 random bits) and show it so it can be seen and kept.
+          const rnd = new Uint8Array(4);
+          crypto.getRandomValues(rnd);
+          idText = 'atom-' + Array.from(rnd, b => b.toString(16).padStart(2, '0')).join('');
+          document.getElementById('esp_id').value = idText;
+        }
+        const id = validateConfigText(idText, 'Device ID', 1, 47);
+        const dest = document.getElementById('esp_dest').value;
+        if (dest !== 'https' && dest !== 'mqtt') {
+          throw new Error('Choose where the readings go.');
+        }
+        const up_host = dest === 'https'
+          ? validateConfigText(document.getElementById('esp_up_host').value.trim(), 'Site address', 1, 63)
+          : '';
+        const up_path = dest === 'https'
+          ? validateConfigText(document.getElementById('esp_up_path').value.trim() || '/api/ingest', 'Upload path', 1, 63)
+          : '';
+        const up_key = dest === 'https'
+          ? validateConfigText(document.getElementById('esp_up_key').value.trim(), 'Station key', 1, 63)
+          : '';
+        if (dest === 'https' && !up_path.startsWith('/')) {
+          throw new Error('The upload path must start with "/".');
+        }
+        const topicRaw = document.getElementById('esp_topic').value.trim();
+        const topic = dest === 'https' && !topicRaw
+          ? 'sensors/' + id.slice(0, 80)
+          : validateConfigText(topicRaw, 'MQTT topic', 1, 95);
+        const mq_ip = dest === 'https'
+          ? up_host
+          : validateConfigText(document.getElementById('esp_mq_ip').value.trim(), 'MQTT broker host', 1, 63);
         const use_wifi = document.getElementById('esp_use_wifi').value;
         const wifi_ssid = validateConfigText(
           document.getElementById('esp_wifi_ssid').value.trim(),
@@ -967,6 +1029,9 @@
         if (mq_mode === 'wss' && use_wifi !== '1') {
           throw new Error('The secure websocket connection needs Wi-Fi. Use plain MQTT on Ethernet/PoE.');
         }
+        if (dest === 'https' && use_wifi !== '1') {
+          throw new Error('HTTPS upload needs Wi-Fi. For Ethernet/PoE choose an MQTT broker.');
+        }
 
         const gpio_config = document.getElementById('esp_gpio_config').value;
         if (gpio_config !== 'A' && gpio_config !== 'B') {
@@ -1008,6 +1073,15 @@
           ...(mq_mode === 'wss' ? { mq_ws: '1', mq_tls: '1', mq_path } : {}),
           ...(mq_user ? { mq_user, mq_pwd } : {}),
         };
+        if (dest === 'https') {
+          // HTTPS upload: the board needs only the site, the path and the key. Nothing of a broker setup is kept.
+          for (const k of ['mq_ws', 'mq_tls', 'mq_path', 'mq_user', 'mq_pwd']) delete config[k];
+          config.mq_port = '443';
+          config.up_mode = 'https';
+          config.up_host = up_host;
+          config.up_path = up_path;
+          config.up_key = up_key;
+        }
 
         const commandBytes = new TextEncoder().encode(
           `IOTWX_CONFIG ${JSON.stringify(config)}`

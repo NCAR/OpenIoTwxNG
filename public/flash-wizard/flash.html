@@ -436,7 +436,7 @@
         <div class="config-dot"></div>
         <div class="config-info">
           <div class="config-name">${escapeHtml(config.id)}</div>
-          <div class="config-email">${escapeHtml(config.topic)} · broker ${config.mq_ws === '1' ? 'wss://' : ''}${escapeHtml(config.mq_ip)}:${escapeHtml(config.mq_port)}${config.mq_ws === '1' ? escapeHtml(config.mq_path ?? '/mqtt') : ''}${config.mq_user ? ' · login ' + escapeHtml(config.mq_user) : ''}</div>
+          <div class="config-email">${config.up_mode === 'https' ? 'HTTPS upload to ' + escapeHtml(config.up_host) + escapeHtml(config.up_path ?? '/api/ingest') + ' · station key set' : escapeHtml(config.topic) + ' · broker ' + (config.mq_ws === '1' ? 'wss://' : '') + escapeHtml(config.mq_ip) + ':' + escapeHtml(config.mq_port) + (config.mq_ws === '1' ? escapeHtml(config.mq_path ?? '/mqtt') : '') + (config.mq_user ? ' · login ' + escapeHtml(config.mq_user) : '')}</div>
         </div>
         <a href="index.html" class="config-edit">Edit →</a>
       </div>`;
@@ -707,7 +707,7 @@
         connectBtn.disabled = true;
         connectBtn.innerHTML = `<span class="spinner"></span> Connecting…`;
 
-        const { ESPLoader, Transport } = await import('https://cdn.jsdelivr.net/npm/esptool-js@0.5.6/bundle.js');
+        const { ESPLoader, Transport } = await import('./js/esptool-js-0.5.6.js'); // esptool-js 0.5.6 (Espressif, Apache-2.0; bundles pako, MIT and Zlib), served from this site so a blocked CDN cannot stop flashing
         device = await navigator.serial.requestPort();
         transport = new Transport(device, true);
 
@@ -819,6 +819,13 @@
       if (source.mq_user) {
         document.iotwx_mq_user = String(source.mq_user);
         document.iotwx_mq_pwd = String(source.mq_pwd ?? '');
+      }
+      // HTTPS upload to the site with the station key: three more settings, only when used.
+      if (source.up_mode === 'https') {
+        document.iotwx_up = 'https';
+        document.iotwx_up_host = String(source.up_host ?? '');
+        document.iotwx_up_path = String(source.up_path ?? '/api/ingest');
+        document.iotwx_up_key = String(source.up_key ?? '');
       }
 
       const command = `IOTWX_CONFIG ${JSON.stringify(document)}\n`;

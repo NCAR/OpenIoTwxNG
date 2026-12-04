@@ -51,15 +51,27 @@ const errors = [];
 page.on("pageerror", (e) => !/ViewTransition|Transition was aborted/.test(e.message) && errors.push(e.message));
 
 const form = `${base}/flash-wizard/index.html?device=esp32&link=wifi`;
-async function fill({ mode = "plain", port, user = "", pwd = "", path, wifi = "1" } = {}) {
+// Device ID, topic, destination and site address live under the form's "Advanced" section, which starts closed.
+const openAdvanced = async () => {
+  if (!(await page.locator("#espAdvSection").isVisible())) await page.locator("#espAdvToggle").click();
+};
+async function fill({ mode = "plain", port, user = "", pwd = "", path, wifi = "1", dest = "mqtt", key = "", upHost, upPath, topic = "sensors/atom-01", id = "m5atom/esp32/e2e" } = {}) {
   // The form refills itself from the previous run's saved settings; start from an empty session each time.
   await page.goto(form, { waitUntil: "domcontentloaded" });
   await page.evaluate(() => sessionStorage.clear());
   await page.goto(form, { waitUntil: "domcontentloaded" });
-  await page.locator("#esp_id").fill("m5atom/esp32/e2e");
-  await page.locator("#esp_topic").fill("sensors/atom-01");
+  await openAdvanced();
+  await page.locator("#esp_dest").selectOption(dest);
+  if (id) await page.locator("#esp_id").fill(id);
+  if (topic) await page.locator("#esp_topic").fill(topic);
   await page.locator("#esp_use_wifi").selectOption(wifi);
   if (wifi === "1") await page.locator("#esp_wifi_ssid").fill("Test Network");
+  if (dest === "https") {
+    if (key) await page.locator("#esp_up_key").fill(key);
+    if (upHost !== undefined) await page.locator("#esp_up_host").fill(upHost);
+    if (upPath !== undefined) await page.locator("#esp_up_path").fill(upPath);
+    return;
+  }
   await page.locator("#esp_mq_ip").fill("openiotwx.k8s.ucar.edu");
   await page.locator("#esp_mq_mode").selectOption(mode);
   if (port) await page.locator("#esp_mq_port").fill(port);
@@ -83,6 +95,8 @@ try {
 
   // ── the secure option ──
   await page.goto(form, { waitUntil: "domcontentloaded" });
+  await openAdvanced();
+  await page.locator("#esp_dest").selectOption("mqtt");
   await page.locator("#esp_mq_mode").selectOption("wss");
   expect((await page.locator("#esp_mq_port").inputValue()) === "443", "choosing the secure websocket switches the port from 1883 to 443");
   await page.locator("#esp_mq_mode").selectOption("plain");
@@ -124,6 +138,53 @@ try {
   await fill({ mode: "wss", user: "u".repeat(40), pwd: "p".repeat(80), path: "/" + "x".repeat(80) });
   const lens = await page.evaluate(() => ["esp_mq_user", "esp_mq_pwd", "esp_mq_path"].map((id) => document.getElementById(id).value.length));
   expect(lens[0] === 31 && lens[1] === 63 && lens[2] === 63, `the boxes stop at 31, 63 and 63 characters (${lens.join(", ")})`);
+
+  // ── HTTPS upload to this site: the default ──
+  await page.goto(form, { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(form, { waitUntil: "domcontentloaded" });
+  expect((await page.locator("#esp_dest").inputValue()) === "https", "HTTPS upload to this site is the default");
+  expect(await page.locator("#mqttSection").isHidden(), "and the broker settings are out of the way");
+  expect(await page.locator("#esp_dest").isHidden() && await page.locator("#esp_id").isHidden() && await page.locator("#esp_up_host").isHidden() && await page.locator("#esp32Dropzone").isHidden(), "the destination, device id, site address and config.json drop area are all hidden under Advanced");
+  expect(await page.locator("#esp_up_key").isVisible() && await page.locator("#esp_wifi_ssid").isVisible(), "only the Wi-Fi settings and the station key are on show");
+  const host = new URL(base).host;
+  expect((await page.locator("#esp_up_host").inputValue()) === host, `the site address is the site the page is served from (${host})`);
+  expect((await page.locator("#espUpWarn").evaluate((e) => getComputedStyle(e).display === "none")) === (host === "openiotwx.k8s.ucar.edu"), "the warning about another address shows only for another address");
+
+  const KEY = "iotwx_" + "A".repeat(32);
+  await fill({ dest: "https", key: KEY, topic: "", upHost: "openiotwx.k8s.ucar.edu" });
+  await submit();
+  await page.waitForURL((u) => u.pathname.endsWith("/flash.html"), { timeout: 15000 });
+  const up = await savedConfig();
+  expect(up.up_mode === "https" && up.up_host === "openiotwx.k8s.ucar.edu" && up.up_path === "/api/ingest" && up.up_key === KEY, "the HTTPS settings are saved");
+  expect(!Object.keys(up).some((k) => k.startsWith("mq_") && !["mq_ip", "mq_port"].includes(k)), "no broker login or websocket settings are kept with it");
+  expect(up.topic === "sensors/m5atom/esp32/e2e" && up.mq_port === "443", `the topic is made from the device id when left empty (${up.topic})`);
+  const upSummary = (await page.locator(".config-email").first().innerText()).replace(/\s+/g, " ");
+  expect(/HTTPS upload to openiotwx\.k8s\.ucar\.edu\/api\/ingest/.test(upSummary) && !upSummary.includes(KEY), `the summary names the destination and never shows the key (${upSummary})`);
+  const um = build(up);
+  const ud = um.document;
+  expect(ud.iotwx_up === "https" && ud.iotwx_up_host === "openiotwx.k8s.ucar.edu" && ud.iotwx_up_path === "/api/ingest" && ud.iotwx_up_key === KEY, "the message sent to the board has the upload settings");
+  const upExtra = Object.keys(ud).filter((k) => !OLD_KEYS.includes(k)).sort();
+  expect(JSON.stringify(upExtra) === JSON.stringify(["iotwx_up", "iotwx_up_host", "iotwx_up_key", "iotwx_up_path"]), "and nothing else was added");
+  expect(bytes(um.command) <= 2048 && ud.iotwx_up_key.length <= 63 && ud.iotwx_up_host.length <= 63, `it fits the board's limits (${bytes(um.command)} bytes)`);
+
+  // No device id typed: the flasher makes a unique one for each board.
+  const ids = new Set();
+  for (let i = 0; i < 2; i++) {
+    await fill({ dest: "https", key: KEY, topic: "", id: "", upHost: "openiotwx.k8s.ucar.edu" });
+    await submit();
+    await page.waitForURL((u) => u.pathname.endsWith("/flash.html"), { timeout: 15000 });
+    ids.add((await savedConfig()).id);
+  }
+  expect([...ids].every((v) => /^atom-[0-9a-f]{8}$/.test(v)) && ids.size === 2, `an empty device id becomes a unique one each time (${[...ids].join(", ")})`);
+
+  // Coming back to the form keeps the HTTPS choice.
+  await page.goto(form, { waitUntil: "domcontentloaded" });
+  expect((await page.locator("#esp_dest").inputValue()) === "https" && (await page.locator("#esp_up_key").inputValue()) === KEY, "returning to the form keeps the HTTPS choice and the key");
+
+  await refused("HTTPS upload without a station key", { dest: "https" }, "Station key must be");
+  await refused("HTTPS upload on Ethernet", { dest: "https", key: KEY, wifi: "0" }, "needs Wi-Fi");
+  await refused("an upload path without a leading slash", { dest: "https", key: KEY, upPath: "ingest" }, 'must start with "/"');
 
   expect(errors.length === 0, `no page errors (${errors.join(" | ")})`);
 } catch (e) {
