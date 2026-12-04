@@ -15,7 +15,6 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AnalysisRouteImport } from './routes/analysis'
 import { Route as ChordsRouteImport } from './routes/chords'
 import { Route as CommunityRouteImport } from './routes/community'
-import { Route as ConfigureRouteImport } from './routes/configure'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DeployRouteImport } from './routes/deploy'
 import { Route as FlashRouteImport } from './routes/flash'
@@ -44,6 +43,7 @@ import { Route as MeasurementsUrl_createRouteImport } from './routes/measurement
 import { Route as StationsIndexRouteImport } from './routes/stations.index'
 import { Route as StationsSlugRouteImport } from './routes/stations.$slug'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiFlasherStationRouteImport } from './routes/api/flasher.station'
 import { Route as ApiGdexReleaseRouteImport } from './routes/api/gdex.release'
 import { Route as ApiIngestBulkRouteImport } from './routes/api/ingest.bulk'
 import { Route as ApiIngestGatewayRouteImport } from './routes/api/ingest.gateway'
@@ -79,11 +79,6 @@ const ChordsRoute = ChordsRouteImport.update({
 const CommunityRoute = CommunityRouteImport.update({
   id: '/community',
   path: '/community',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ConfigureRoute = ConfigureRouteImport.update({
-  id: '/configure',
-  path: '/configure',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -226,6 +221,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFlasherStationRoute = ApiFlasherStationRouteImport.update({
+  id: '/api/flasher/station',
+  path: '/api/flasher/station',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGdexReleaseRoute = ApiGdexReleaseRouteImport.update({
   id: '/api/gdex/release',
   path: '/api/gdex/release',
@@ -264,7 +264,6 @@ export interface FileRoutesByFullPath {
   '/analysis': typeof AnalysisRoute
   '/chords': typeof ChordsRoute
   '/community': typeof CommunityRoute
-  '/configure': typeof ConfigureRoute
   '/contact': typeof ContactRoute
   '/deploy': typeof DeployRoute
   '/flash': typeof FlashRoute
@@ -293,6 +292,7 @@ export interface FileRoutesByFullPath {
   '/gdex/': typeof GdexIndexRoute
   '/stations/': typeof StationsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/flasher/station': typeof ApiFlasherStationRoute
   '/api/gdex/release': typeof ApiGdexReleaseRoute
   '/api/ingest/bulk': typeof ApiIngestBulkRoute
   '/api/ingest/gateway': typeof ApiIngestGatewayRoute
@@ -307,7 +307,6 @@ export interface FileRoutesByTo {
   '/analysis': typeof AnalysisRoute
   '/chords': typeof ChordsRoute
   '/community': typeof CommunityRoute
-  '/configure': typeof ConfigureRoute
   '/contact': typeof ContactRoute
   '/deploy': typeof DeployRoute
   '/flash': typeof FlashRoute
@@ -336,6 +335,7 @@ export interface FileRoutesByTo {
   '/gdex': typeof GdexIndexRoute
   '/stations': typeof StationsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/flasher/station': typeof ApiFlasherStationRoute
   '/api/gdex/release': typeof ApiGdexReleaseRoute
   '/api/ingest/bulk': typeof ApiIngestBulkRoute
   '/api/ingest/gateway': typeof ApiIngestGatewayRoute
@@ -351,7 +351,6 @@ export interface FileRoutesById {
   '/analysis': typeof AnalysisRoute
   '/chords': typeof ChordsRoute
   '/community': typeof CommunityRoute
-  '/configure': typeof ConfigureRoute
   '/contact': typeof ContactRoute
   '/deploy': typeof DeployRoute
   '/flash': typeof FlashRoute
@@ -380,6 +379,7 @@ export interface FileRoutesById {
   '/gdex/': typeof GdexIndexRoute
   '/stations/': typeof StationsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/flasher/station': typeof ApiFlasherStationRoute
   '/api/gdex/release': typeof ApiGdexReleaseRoute
   '/api/ingest/bulk': typeof ApiIngestBulkRoute
   '/api/ingest/gateway': typeof ApiIngestGatewayRoute
@@ -396,7 +396,6 @@ export interface FileRouteTypes {
     | '/analysis'
     | '/chords'
     | '/community'
-    | '/configure'
     | '/contact'
     | '/deploy'
     | '/flash'
@@ -425,6 +424,7 @@ export interface FileRouteTypes {
     | '/gdex/'
     | '/stations/'
     | '/api/auth/$'
+    | '/api/flasher/station'
     | '/api/gdex/release'
     | '/api/ingest/bulk'
     | '/api/ingest/gateway'
@@ -439,7 +439,6 @@ export interface FileRouteTypes {
     | '/analysis'
     | '/chords'
     | '/community'
-    | '/configure'
     | '/contact'
     | '/deploy'
     | '/flash'
@@ -468,6 +467,7 @@ export interface FileRouteTypes {
     | '/gdex'
     | '/stations'
     | '/api/auth/$'
+    | '/api/flasher/station'
     | '/api/gdex/release'
     | '/api/ingest/bulk'
     | '/api/ingest/gateway'
@@ -482,7 +482,6 @@ export interface FileRouteTypes {
     | '/analysis'
     | '/chords'
     | '/community'
-    | '/configure'
     | '/contact'
     | '/deploy'
     | '/flash'
@@ -511,6 +510,7 @@ export interface FileRouteTypes {
     | '/gdex/'
     | '/stations/'
     | '/api/auth/$'
+    | '/api/flasher/station'
     | '/api/gdex/release'
     | '/api/ingest/bulk'
     | '/api/ingest/gateway'
@@ -526,7 +526,6 @@ export interface RootRouteChildren {
   AnalysisRoute: typeof AnalysisRoute
   ChordsRoute: typeof ChordsRoute
   CommunityRoute: typeof CommunityRoute
-  ConfigureRoute: typeof ConfigureRoute
   ContactRoute: typeof ContactRoute
   DeployRoute: typeof DeployRoute
   FlashRoute: typeof FlashRoute
@@ -555,6 +554,7 @@ export interface RootRouteChildren {
   GdexIndexRoute: typeof GdexIndexRoute
   StationsIndexRoute: typeof StationsIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiFlasherStationRoute: typeof ApiFlasherStationRoute
   ApiGdexReleaseRoute: typeof ApiGdexReleaseRoute
   ApiStationsSlugCsvRoute: typeof ApiStationsSlugCsvRoute
   ApiV1DataFileRoute: typeof ApiV1DataFileRoute
@@ -603,13 +603,6 @@ declare module '@tanstack/react-router' {
       path: '/community'
       fullPath: '/community'
       preLoaderRoute: typeof CommunityRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/configure': {
-      id: '/configure'
-      path: '/configure'
-      fullPath: '/configure'
-      preLoaderRoute: typeof ConfigureRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -808,6 +801,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/flasher/station': {
+      id: '/api/flasher/station'
+      path: '/api/flasher/station'
+      fullPath: '/api/flasher/station'
+      preLoaderRoute: typeof ApiFlasherStationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/gdex/release': {
       id: '/api/gdex/release'
       path: '/api/gdex/release'
@@ -874,7 +874,6 @@ const rootRouteChildren: RootRouteChildren = {
   AnalysisRoute: AnalysisRoute,
   ChordsRoute: ChordsRoute,
   CommunityRoute: CommunityRoute,
-  ConfigureRoute: ConfigureRoute,
   ContactRoute: ContactRoute,
   DeployRoute: DeployRoute,
   FlashRoute: FlashRoute,
@@ -903,6 +902,7 @@ const rootRouteChildren: RootRouteChildren = {
   GdexIndexRoute: GdexIndexRoute,
   StationsIndexRoute: StationsIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiFlasherStationRoute: ApiFlasherStationRoute,
   ApiGdexReleaseRoute: ApiGdexReleaseRoute,
   ApiStationsSlugCsvRoute: ApiStationsSlugCsvRoute,
   ApiV1DataFileRoute: ApiV1DataFileRoute,

@@ -972,15 +972,11 @@ export function flashHref(plan: Pick<DraftPlan, "ready" | "recommendation">): st
 }
 
 /**
- * Where "Configure" starts. A Wi-Fi station is registered first (its name, then its key), so the flasher can be filled in
- * for it: that is the /configure page. Every other link (Ethernet, cellular, radio) goes straight to the flasher, which
- * has no station key for them. With no plan yet, /configure is the start.
+ * Where "Configure" starts: the browser flasher. Its first block registers the station (and makes its key) for a Wi-Fi board, so
+ * nothing has to be copied. With a plan it opens on the plan's board; without one, on the board picker.
  */
 export function configureHref(plan: Pick<DraftPlan, "ready" | "recommendation">): string {
-  const href = flashHref(plan);
-  if (!href) return "/configure";
-  const link = new URL(href, "http://x").searchParams.get("link");
-  return link === "wifi" ? "/configure?link=wifi&from=plan" : href;
+  return flashHref(plan) ?? "/flash-wizard/index.html";
 }
 
 /**

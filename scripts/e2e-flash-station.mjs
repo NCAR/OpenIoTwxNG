@@ -107,22 +107,31 @@ try {
   expect((await upload(key2, { bme680_temperature: 1 })).status === 401, "the second key stopped working");
   expect((await upload(key3, { bme680_temperature: 24 })).status === 202, "the third key works");
 
-  // ── step 1 of the wizard: name the station, then the flasher opens ready for it ──
-  await page.goto(`${base}/configure?link=wifi`, { waitUntil: "networkidle" });
-  await page.getByRole("heading", { name: "Configure your station" }).waitFor();
+  // ── step 1 of the wizard, on the flasher's own page: name the station, its key is fed to the form ──
+  const flasher = `${base}/flash-wizard/index.html?device=esp32&link=wifi&from=plan`;
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(flasher, { waitUntil: "networkidle" });
+  await page.locator("#stationBox").waitFor({ state: "visible", timeout: 10000 });
+  expect(await page.locator("#stationBox").evaluate((e) => e.getBoundingClientRect().top < (document.querySelector(".device-picker")?.getBoundingClientRect().top ?? 1e9)), "the station block comes first, above the hardware choice");
+  expect(await page.locator("#esp_up_key").isHidden(), "the station key is not on the main page (it is under Advanced)");
   const NAME2 = `Pole top ${stamp}`;
-  await page.getByLabel("Station name").fill(NAME2);
-  await page.getByRole("button", { name: "Continue to the flasher" }).click();
-  await page.waitForURL((u) => u.pathname.endsWith("/flash-wizard/index.html"), { timeout: 20000 });
-  await page.waitForLoadState("networkidle");
-  const setup2 = await savedSetup();
-  const slug2 = setup2.station;
-  expect(typeof slug2 === "string" && slug2 !== slug && /pole-top/.test(slug2), `the new station was made from its name (${slug2})`);
+  await page.locator("#stationName").fill(NAME2);
+  await page.locator("#stationGo").click();
+  await page.locator("#stationStatus.ok").waitFor({ timeout: 15000 });
+  const slug2 = await page.locator("#esp_id").inputValue();
+  expect(slug2 !== slug && /pole-top/.test(slug2), `the new station was made from its name (${slug2})`);
   expect(!page.url().includes("iotwx_"), "the key is not in the address");
-  expect((await page.locator("#esp_id").inputValue()) === slug2.slice(0, 47), "the device id is the new station");
+  await page.locator("#espAdvToggle").click();
   const keyNew = await page.locator("#esp_up_key").inputValue();
-  expect(keyNew.startsWith("iotwx_") && (await page.locator("#esp_dest").inputValue()) === "https", "the key and HTTPS upload are already set");
-  expect(await page.locator("#espLocSection").isHidden(), "no location to type: the station already has its place");
+  expect(keyNew.startsWith("iotwx_") && (await page.locator("#esp_dest").inputValue()) === "https", "after Continue the key is fed to the form, set to HTTPS upload");
+  expect(await page.locator("#esp_up_key").getAttribute("type") === "password", "the key shows as dots at first");
+  await page.locator("#esp_keyEye").click();
+  expect(await page.locator("#esp_up_key").getAttribute("type") === "text" && (await page.locator("#esp_up_key").inputValue()) === keyNew, "the eye shows the key");
+  await page.locator("#esp_keyEye").click();
+  expect(await page.locator("#esp_up_key").getAttribute("type") === "password", "and hides it again");
+  expect(await page.locator("#esp_keyCopy").isVisible() && /one board by hand|another board by hand/.test(await page.locator("#httpsFields .field-hint").innerText()), "there is a Copy button and one line saying what the key is for");
+  expect(await page.locator("#esp32Dropzone").evaluate((e) => getComputedStyle(e).backgroundColor === "rgb(255, 255, 255)"), "the config.json drop zone under Advanced is white");
+  
   await page.locator("#esp_wifi_ssid").fill("Test Network");
   await page.locator("#configForm button[type=submit]").first().click();
   await page.waitForURL((u) => u.pathname.endsWith("/flash.html"), { timeout: 15000 });
@@ -131,25 +140,40 @@ try {
   expect(nextHref === `/deploy?station=${encodeURIComponent(slug2)}`, `Next opens Deploy and Publish on this station (${nextHref})`);
   expect((await upload(keyNew, { bme680_temperature: 19.25, wifi_rssi: -51 })).status === 202, "the board's first upload is accepted");
   await page.waitForTimeout(2500);
-  await page.locator('a.btn-primary:has-text("Next: Deploy and Publish")').click();
-  await page.waitForURL((u) => u.pathname === "/deploy", { timeout: 15000 });
+
+  // Step 2 on the site: with the settings made, it goes to the flashing page.
+  await page.goto(`${base}/flash`, { waitUntil: "load" });
+  await page.waitForURL((u) => u.pathname.endsWith("/flash-wizard/flash.html"), { timeout: 15000 });
+  ok("the Flash step opens the flasher's flashing page once the station is configured");
+
+  await page.goto(`${base}/deploy?station=${encodeURIComponent(slug2)}`, { waitUntil: "load" });
   await page.getByText(/^Reporting\./).first().waitFor({ timeout: 20000 }).then(
     () => ok("Deploy and Publish shows the station as reporting, with nothing to copy first"),
     () => bad("Deploy and Publish did not show the station as reporting"),
   );
-  expect(await page.getByRole("heading", { name: "1. Check that it is reporting" }).isVisible(), "step 1 there is a check, not a key to make");
+  expect(await page.getByRole("heading", { name: "1. Check that it is reporting" }).isVisible(), "step 3 starts with a check, not a key to make");
   expect(await page.getByRole("button", { name: /Make a key and show settings/ }).isHidden(), "the key button is folded away under 'Other ways to send data'");
 
-  // ── a station you already have: pick it from the link, no name to type, a confirmation before the key is replaced ──
-  await page.goto(`${base}/configure?station=${slug}`, { waitUntil: "networkidle" });
-  expect(await page.getByLabel("Station name").count() === 0, "an existing station needs no new name");
-  await page.getByRole("button", { name: "Continue to the flasher" }).click();
+  // ── a station you already have: preselected from the link, no name to type, a confirmation before the key is replaced ──
+  await page.goto(`${flasher}&station=${encodeURIComponent(slug)}`, { waitUntil: "networkidle" });
+  await page.locator("#stationBox").waitFor({ state: "visible", timeout: 10000 });
+  expect((await page.locator("#stationPick").inputValue()) === slug && await page.locator("#stationNameRow").isHidden(), "an existing station is preselected and needs no new name");
+  await page.locator("#stationGo").click();
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.waitForURL((u) => u.pathname.endsWith("/flash-wizard/index.html"), { timeout: 20000 });
-  await page.waitForLoadState("networkidle");
+  await page.locator("#stationStatus.ok").waitFor({ timeout: 15000 });
+  await page.locator("#espAdvToggle").click();
   const key4 = await page.locator("#esp_up_key").inputValue();
-  expect(key4.startsWith("iotwx_") && key4 !== key3, "an existing station gets a new key for the flasher");
+  expect(key4.startsWith("iotwx_") && key4 !== key3, "an existing station gets a new key, fed to the form");
   expect((await upload(key3, { bme680_temperature: 2 })).status === 401, "and its previous key stopped working");
+
+  // ── step 2 before step 1: a message, and the bar item cannot be clicked ──
+  const fresh = await browser.newContext();
+  const p2 = await fresh.newPage();
+  await p2.goto(`${base}/flash`, { waitUntil: "load" });
+  await p2.getByRole("heading", { name: "Configure your station first" }).waitFor({ timeout: 10000 });
+  ok("Flash before Configure says to configure first");
+  expect(await p2.locator('nav[aria-label="Setup steps"] [aria-disabled="true"]').count() === 1 && (await p2.locator('nav[aria-label="Setup steps"] a:has-text("Flash")').count()) === 0, "and Flash in the step bar is not a link");
+  await fresh.close();
 
   expect(errors.length === 0, `no page errors (${errors.join(" | ")})`);
 } catch (e) {

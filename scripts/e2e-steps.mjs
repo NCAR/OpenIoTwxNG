@@ -47,11 +47,12 @@ try {
   await page.getByRole("button", { name: "Add station" }).click();
   await page.locator("pre").first().waitFor();
 
-  // Step 2 leads on to step 3.
+  // Step 2 needs step 1: with nothing configured it says so, and offers no way past it. Step 3 is its own page.
   await page.goto(`${base}/flash`);
-  await page.getByRole("link", { name: /Next: Deploy and Publish/ }).click();
+  await page.getByRole("heading", { name: "Configure your station first" }).waitFor();
+  ok("the Flash step asks to configure first");
+  await page.goto(`${base}/deploy`);
   await page.waitForURL((u) => u.pathname === "/deploy");
-  ok("the Flash step leads to Deploy and Publish");
 
   // Step 3.
   await page.getByRole("heading", { name: "Deploy and Publish" }).waitFor();

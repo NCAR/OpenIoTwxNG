@@ -146,7 +146,7 @@ try {
   expect((await page.locator("#esp_dest").inputValue()) === "https", "HTTPS upload to this site is the default");
   expect(await page.locator("#mqttSection").isHidden(), "and the broker settings are out of the way");
   expect(await page.locator("#esp_dest").isHidden() && await page.locator("#esp_id").isHidden() && await page.locator("#esp_up_host").isHidden() && await page.locator("#esp32Dropzone").isHidden(), "the destination, device id, site address and config.json drop area are all hidden under Advanced");
-  expect(await page.locator("#esp_up_key").isVisible() && await page.locator("#esp_wifi_ssid").isVisible(), "only the Wi-Fi settings and the station key are on show");
+  expect(await page.locator("#esp_up_key").isHidden() && await page.locator("#esp_wifi_ssid").isVisible(), "only the Wi-Fi settings are on show: the station key is under Advanced too");
   const host = new URL(base).host;
   expect((await page.locator("#esp_up_host").inputValue()) === host, `the site address is the site the page is served from (${host})`);
   expect((await page.locator("#espUpWarn").evaluate((e) => getComputedStyle(e).display === "none")) === (host === "openiotwx.k8s.ucar.edu"), "the warning about another address shows only for another address");

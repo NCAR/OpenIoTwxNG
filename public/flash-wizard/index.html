@@ -151,6 +151,21 @@
       transition: border-color 0.15s, background 0.15s; margin-bottom: 20px;
     }
     .dropzone:hover { border-color: #4d5560; }
+    #esp32Dropzone { background: #ffffff; border-color: #b8c2d0; }
+    #esp32Dropzone:hover { border-color: var(--accent); }
+    #esp32Dropzone .dropzone-text { color: #3b4658; }
+    #esp32Dropzone .dropzone-filename { color: #0a6b46; }
+    #esp32Dropzone .dropzone-error { color: #b42318; }
+    .key-row { display: flex; gap: 8px; align-items: stretch; }
+    .key-row .pwd-wrap { flex: 1 1 auto; min-width: 0; }
+    .key-row input { padding-right: 44px; }
+    .key-btn { background: transparent; color: var(--accent); border: 1px solid var(--border); border-radius: 6px; padding: 0 12px; min-height: 38px; font-size: 13px; cursor: pointer; font-family: var(--font-sans); }
+    .key-btn:hover { border-color: var(--accent); }
+    .eye-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--muted); cursor: pointer; padding: 6px; display: inline-flex; }
+    .eye-toggle:hover { color: var(--text); }
+    .station-status { font-size: 13px; margin-top: 10px; color: var(--muted); }
+    .station-status.ok { color: var(--accent2); }
+    .station-status.bad { color: var(--danger); }
     .dropzone.dragover { border-color: var(--accent); background: rgba(88,166,255,0.06); }
     .dropzone-icon { font-size: 20px; margin-bottom: 6px; }
     .dropzone-text { font-size: 13px; color: var(--muted); }
@@ -263,6 +278,33 @@
 <main>
   <div class="page-title">Configure your station</div>
   <p class="page-sub">Pick your hardware, fill in your details, and complete setup directly in the browser.</p>
+
+  <!-- Your station: register it first (its key is made and fed to the form below). Hidden when this page has no site behind it. -->
+  <div class="section" id="stationBox" style="display:none;">
+    <div class="section-header">
+      <span class="section-icon">🏷️</span>
+      <span class="section-title">Your station</span>
+      <span class="section-desc">Register it first. Its key is made and filled in for you, nothing to copy</span>
+    </div>
+    <div class="section-body">
+      <div id="stationSignedOut" style="display:none;">
+        <p style="font-size:13px;color:var(--muted);margin:0 0 10px;">Sign in to register the station. The flasher then fills in its key by itself.</p>
+        <a class="btn-small" id="stationSignIn" href="/login" style="text-decoration:none;display:inline-block;">Sign in</a>
+      </div>
+      <div id="stationForm" style="display:none;">
+        <div class="field" id="stationPickRow" style="display:none;">
+          <label for="stationPick">Which station is this board for?</label>
+          <select id="stationPick"></select>
+        </div>
+        <div class="field" id="stationNameRow">
+          <label for="stationName">Station name</label>
+          <input type="text" id="stationName" maxlength="80" placeholder="North lot, harbor road" />
+        </div>
+        <button type="button" class="btn-primary" id="stationGo" style="width:auto;padding:10px 22px;">Continue to the flasher</button>
+        <div class="station-status" id="stationStatus" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
 
   <!-- Device picker -->
   <div class="device-picker">
@@ -469,22 +511,6 @@
         </div>
       </div>
 
-      <div class="section">
-        <div class="section-header">
-          <span class="section-icon">☁️</span>
-          <span class="section-title">Where the readings go</span>
-          <span class="section-desc">This site, encrypted. Only the station key is needed</span>
-        </div>
-        <div class="section-body">
-          <div id="httpsFields">
-            <div class="field">
-              <label>Station key <span class="req">*</span></label>
-              <input type="password" id="esp_up_key" maxlength="63" autocomplete="new-password" placeholder="iotwx_… (filled in when you start from your station page)" />
-            </div>
-          </div>
-        </div>
-      </div>
-
       <div class="section" id="mqttSection">
         <div class="section-header">
           <span class="section-icon">📡</span>
@@ -547,6 +573,21 @@
                 <div class="dropzone-text">Drag &amp; drop your ESP32 Atom Lite <span class="code" style="font-family:var(--font-mono);">config.json</span> — or input manually</div>
                 <div class="dropzone-filename" id="esp32DropFilename"></div>
                 <div class="dropzone-error" id="esp32DropError"></div>
+              </div>
+              <div id="httpsFields">
+                <div class="field">
+                  <label for="esp_up_key">Station key</label>
+                  <div class="key-row">
+                    <div class="pwd-wrap">
+                      <input type="password" id="esp_up_key" maxlength="63" autocomplete="new-password" spellcheck="false" placeholder="made for you under Your station, at the top" />
+                      <button type="button" class="eye-toggle" id="esp_keyEye" aria-label="Show the station key" aria-pressed="false">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                      </button>
+                    </div>
+                    <button type="button" class="key-btn" id="esp_keyCopy">Copy</button>
+                  </div>
+                  <span class="field-hint">The password that lets this board upload to your station. It is filled in for you; copy it only to set up another board by hand.</span>
+                </div>
               </div>
               <div class="field-row">
                 <div class="field">
@@ -816,6 +857,120 @@
   }
   document.getElementById('esp_dest').addEventListener('change', applyDestination);
   document.getElementById('esp_up_host').addEventListener('input', applyDestination);
+
+  // ── The station key: eye to show it, a button to copy it ──
+  (function () {
+    const input = document.getElementById('esp_up_key');
+    const eye = document.getElementById('esp_keyEye');
+    const copy = document.getElementById('esp_keyCopy');
+    eye.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      eye.setAttribute('aria-pressed', String(show));
+      eye.setAttribute('aria-label', show ? 'Hide the station key' : 'Show the station key');
+    });
+    copy.addEventListener('click', async () => {
+      if (!input.value) { themedAlert('There is no key yet. Press "Continue to the flasher" under Your station first.'); return; }
+      try {
+        await navigator.clipboard.writeText(input.value);
+        copy.textContent = 'Copied';
+      } catch {
+        input.type = 'text'; input.select();
+        copy.textContent = 'Press Ctrl+C';
+      }
+      setTimeout(() => { copy.textContent = 'Copy'; }, 1800);
+    });
+  })();
+
+  // ── Your station: register it (or pick one), make its key, and feed the form below ──
+  (async function () {
+    const API = '/api/flasher/station';
+    const $ = (id) => document.getElementById(id);
+    const box = $('stationBox'), form = $('stationForm'), out = $('stationSignedOut');
+    const pick = $('stationPick'), pickRow = $('stationPickRow'), nameRow = $('stationNameRow'), nameIn = $('stationName');
+    const go = $('stationGo'), status = $('stationStatus');
+    const NEW = '__new';
+    const say = (text, kind) => { status.textContent = text; status.className = 'station-status' + (kind ? ' ' + kind : ''); };
+
+    let list = [];
+    try {
+      const res = await fetch(API, { credentials: 'same-origin', headers: { accept: 'application/json' } });
+      const isJson = (res.headers.get('content-type') || '').includes('json');
+      if (res.status === 401 && isJson) {
+        box.style.display = '';
+        out.style.display = '';
+        $('stationSignIn').href = '/login?next=' + encodeURIComponent(window.location.pathname + window.location.search);
+        return;
+      }
+      if (!res.ok || !isJson) return;   // no site behind this page (a plain file server): the form works without it
+      list = (await res.json()).stations || [];
+    } catch { return; }
+
+    box.style.display = '';
+    form.style.display = '';
+    function fillPick(selected) {
+      pick.innerHTML = '';
+      const add = (value, label) => { const o = document.createElement('option'); o.value = value; o.textContent = label; pick.appendChild(o); };
+      add(NEW, 'A new station');
+      for (const st of list) add(st.slug, st.name);
+      pick.value = list.some((st) => st.slug === selected) ? selected : NEW;
+      pickRow.style.display = list.length ? '' : 'none';
+      nameRow.style.display = pick.value === NEW ? '' : 'none';
+    }
+    const wanted = new URLSearchParams(window.location.search).get('station') || saved.station || '';
+    fillPick(wanted);
+    pick.addEventListener('change', () => { nameRow.style.display = pick.value === NEW ? '' : 'none'; });
+
+    // The plan's site name is a good first name for the station.
+    try {
+      const draft = JSON.parse(localStorage.getItem('openiotwx-draft-v3') || 'null');
+      const planName = draft && draft.state && typeof draft.state.siteName === 'string' ? draft.state.siteName.trim() : '';
+      if (planName) nameIn.value = planName.slice(0, 80);
+    } catch { /* no plan: the name is typed */ }
+
+    if (saved.station && saved.config && saved.config.up_key) {
+      say('✓ ' + saved.station + ' is ready. Its key is filled in under Advanced. Enter the Wi-Fi below.', 'ok');
+      go.textContent = 'Make a new key';
+    }
+
+    go.addEventListener('click', async () => {
+      const isNew = pick.value === NEW;
+      let body;
+      if (isNew) {
+        const name = nameIn.value.trim();
+        if (!name) { say('Give the station a name first.', 'bad'); nameIn.focus(); return; }
+        body = { name };
+      } else {
+        const st = list.find((x) => x.slug === pick.value);
+        if (st && st.seen && !(await themedConfirm('This makes a new key for the station. A board flashed earlier stops uploading until it is flashed again.', { title: 'Flash a board with a new key?', ok: 'Continue' }))) return;
+        body = { slug: pick.value };
+      }
+      go.disabled = true;
+      say('Getting the station ready…');
+      try {
+        const res = await fetch(API, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not set the station up');
+        // Feed the form: the Atom Lite, uploading over HTTPS with this station's key.
+        selectDevice('esp32');
+        $('esp_id').value = String(data.slug).slice(0, 47);
+        $('esp_dest').value = 'https';
+        $('esp_up_key').value = data.key;
+        if (!$('esp_up_host').value) $('esp_up_host').value = window.location.host;
+        applyDestination();
+        saved.station = data.slug;
+        if (isNew) { list.push({ slug: data.slug, name: data.name, seen: false }); fillPick(data.slug); }
+        say('✓ ' + data.name + ' is ready. Its key is filled in under Advanced. Enter the Wi-Fi below.', 'ok');
+        go.textContent = 'Make a new key';
+        $('esp32Fields').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        $('esp_wifi_ssid').focus({ preventScroll: true });
+      } catch (err) {
+        say(err.message, 'bad');
+      } finally {
+        go.disabled = false;
+      }
+    });
+  })();
   applyDestination();
 
   function validateConfigText(value, label, minBytes, maxBytes) {
@@ -1116,7 +1271,13 @@
           JSON.stringify({ device: 'esp32', ...(saved.station ? { station: saved.station } : {}), config, location: { latitude, longitude, elevation } })
         );
       } catch (error) {
-        themedAlert(error.message);
+        let msg = error.message;
+        if (/Station key/.test(msg)) {
+          msg += ' Press "Continue to the flasher" under Your station at the top, or open Advanced and paste a key.';
+          const adv = document.getElementById('espAdvSection');
+          if (adv && !adv.classList.contains('open') && adv.offsetParent === null) document.getElementById('espAdvToggle').click();
+        }
+        themedAlert(msg);
         return;
       }
     }

@@ -102,9 +102,9 @@ function SetUp({ station, reporting }: { station: St; reporting: boolean }) {
             : "Waiting for the first reading. This checks every few seconds, so leave the page open and power the station on."}
         </p>
         {!reporting ? (
-          <Link to="/configure" search={{ station: station.slug, from: undefined, link: undefined }} className={btnGhost}>
+          <a href={`/flash-wizard/index.html?device=esp32&link=wifi&station=${encodeURIComponent(station.slug)}`} className={btnGhost}>
             Flash a board for this station
-          </Link>
+          </a>
         ) : null}
       </div>
 
