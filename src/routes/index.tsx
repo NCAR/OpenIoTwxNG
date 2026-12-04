@@ -51,7 +51,7 @@ function Home() {
           <p className="max-w-[55%] font-mono text-xs tracking-widest text-blue-300 uppercase sm:max-w-none">
             Open environmental sensing
           </p>
-          <h1 className="mt-5 max-w-3xl text-4xl sm:mt-4 leading-[1.08] font-semibold sm:text-6xl">
+          <h1 className="mt-5 max-w-3xl text-[2rem] sm:mt-4 leading-[1.08] font-semibold sm:text-6xl">
             Start with the place, not the parts list.
           </h1>
           <p className="mt-5 max-w-xl text-lg text-blue-100/80">
