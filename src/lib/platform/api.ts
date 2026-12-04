@@ -40,6 +40,21 @@ export const savePlan = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => (await import("./service.server")).savePlan(context.profile.userId, data));
 
+/** Turn a saved plan's share link and QR code on or off. */
+export const setPlanSharing = createServerFn({ method: "POST" })
+  .middleware([appUserMiddleware])
+  .validator(z.object({ id, enabled: z.boolean() }))
+  .handler(async ({ context, data }) => {
+    const enabled = await (await import("./service.server")).setPlanSharing(context.profile.userId, data.id, data.enabled);
+    if (enabled === null) throw new Error("Plan not found");
+    return enabled;
+  });
+
+/** A plan someone shared, by its short id. Open to anyone (no sign-in); a plan that is not shared looks the same as one that does not exist. */
+export const getSharedPlan = createServerFn({ method: "GET" })
+  .validator(z.object({ publicId: z.string().regex(/^[a-f0-9]{12}$/) }))
+  .handler(async ({ data }) => (await import("./service.server")).getSharedPlan(data.publicId));
+
 export const removePlan = createServerFn({ method: "POST" })
   .middleware([appUserMiddleware])
   .validator(z.object({ id }))
@@ -137,19 +152,54 @@ export const publicStations = createServerFn({ method: "GET" }).handler(async ()
 );
 
 export const stationView = createServerFn({ method: "GET" })
-  .validator(z.object({ slug: z.string().min(1).max(80), range: range.optional(), metric: z.string().max(40).optional() }))
+  .validator(z.object({ slug: z.string().min(1).max(80), range: range.optional(), metric: z.string().max(40).optional(), share: z.string().max(64).optional() }))
   .handler(async ({ data }) => {
     const svc = await import("./service.server");
     const viewer = await softViewer();
-    const station = await svc.getStationFor(data.slug, viewer);
-    if (!station) return null;
+    const found = await svc.getStationFor(data.slug, viewer, data.share);
+    if (!found) return null;
+    const owner = Boolean(viewer && (viewer.role !== "user" || viewer.userId === found.owner_id));
+    const viaLink = svc.viaShareLinkOnly(found, viewer);
+    // The public sees what the owner has agreed to share with the network; the owner (and someone they gave a link to) sees everything.
+    const hidden = owner || viaLink ? [] : found.ncar_withheld ?? [];
+    const station = hidden.length
+      ? { ...found, last_values: Object.fromEntries(Object.entries(found.last_values).filter(([k]) => !hidden.includes(k))), expected_metrics: found.expected_metrics.filter((m) => !hidden.includes(m)) }
+      : found;
     const metrics = Object.keys(station.last_values);
     const metric = data.metric && metrics.includes(data.metric) ? data.metric : (metrics[0] ?? station.expected_metrics[0]);
     const r: Range = data.range ?? "24h";
     const series = metric ? await svc.stationSeries(station.id, metric, r) : [];
-    const canEdit = Boolean(viewer && (viewer.role !== "user" || viewer.userId === station.owner_id));
-    return { station, metric: metric ?? null, series, canEdit };
+    const canEdit = owner;
+    return { station, metric: metric ?? null, series, canEdit, viaLink };
   });
+
+/** What the owner agreed to share with NCAR and GDEX, which variables were shared or kept back, and when: the station's sharing record. */
+export const getSharingRecord = createServerFn({ method: "GET" })
+  .middleware([appUserMiddleware])
+  .validator(z.object({ id }))
+  .handler(async ({ context, data }) => (await import("./service.server")).getSharingRecord({ userId: context.profile.userId, role: context.profile.role }, data.id));
+
+/** Choose the variables that are NOT shared with NCAR or with GDEX. The change goes into the sharing record. */
+export const setWithheldVariables = createServerFn({ method: "POST" })
+  .middleware([appUserMiddleware])
+  .validator(z.object({ id, program: z.enum(["ncar", "gdex"]), withheld: z.array(z.string().max(40)).max(200) }))
+  .handler(async ({ context, data }) =>
+    (await import("./service.server")).setWithheld({ userId: context.profile.userId, role: context.profile.role }, data.id, data.program, data.withheld),
+  );
+
+/** The owner's view-only link for a station: whether it is on, and its secret. */
+export const getStationSharing = createServerFn({ method: "GET" })
+  .middleware([appUserMiddleware])
+  .validator(z.object({ id }))
+  .handler(async ({ context, data }) => (await import("./service.server")).getStationSharing({ userId: context.profile.userId, role: context.profile.role }, data.id));
+
+/** Turn a station's view-only link on or off, or make a new one that replaces the old. */
+export const setStationSharing = createServerFn({ method: "POST" })
+  .middleware([appUserMiddleware])
+  .validator(z.object({ id, enabled: z.boolean(), renew: z.boolean().optional() }))
+  .handler(async ({ context, data }) =>
+    (await import("./service.server")).setStationSharing({ userId: context.profile.userId, role: context.profile.role }, data.id, { enabled: data.enabled, renew: data.renew }),
+  );
 
 // ── admin ────────────────────────────────────────────────────────────────────
 

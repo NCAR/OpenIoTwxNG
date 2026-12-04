@@ -1,4 +1,5 @@
 /** Platform data access (server-only). Every function here is called behind a middleware that has already verified the caller. */
+import { randomBytes } from "node:crypto";
 import { getSql } from "@/lib/db";
 import { decideRole, emailList, isProduction, requireStaffTwoFactor, requireVerifiedEmail, staffRoleApplies } from "@/lib/security/policy";
 import { forgetKeys, ingestStats } from "./ingest.server";
@@ -101,6 +102,10 @@ export type Json = string | number | boolean | null | Json[] | { [k: string]: Js
 
 export type PlanRow = {
   id: string;
+  /** The short id used in the share link (/p/<public_id>) and printed under the QR code. */
+  public_id: string | null;
+  /** The link and QR code only work while this is true. */
+  share_enabled: boolean;
   name: string;
   config_id: string | null;
   station_count: number;
@@ -109,15 +114,34 @@ export type PlanRow = {
 
 export async function listPlans(userId: string) {
   const sql = await getSql();
-  return sql<PlanRow>`select id, name, config_id, station_count, updated_at from plans where user_id = ${userId} order by updated_at desc limit 100`;
+  return sql<PlanRow>`select id, public_id, share_enabled, name, config_id, station_count, updated_at from plans where user_id = ${userId} order by updated_at desc limit 100`;
 }
 
 export async function getPlan(userId: string, id: string) {
   const sql = await getSql();
-  const rows = await sql<PlanRow & { data: Json }>`select id, name, config_id, station_count, data, updated_at from plans where id = ${id} and user_id = ${userId}`;
+  const rows = await sql<PlanRow & { data: Json }>`select id, public_id, share_enabled, name, config_id, station_count, data, updated_at from plans where id = ${id} and user_id = ${userId}`;
   return rows[0] ?? null;
 }
 
+/** A plan its owner has shared, found by its short id. No account needed. Plans that are not shared (or do not exist) look the same: null. */
+export async function getSharedPlan(publicId: string) {
+  const sql = await getSql();
+  const rows = await sql<{ public_id: string; name: string; config_id: string | null; station_count: number; data: Json; updated_at: string }>`
+    select public_id, name, config_id, station_count, data, updated_at from plans where public_id = ${publicId} and share_enabled`;
+  return rows[0] ?? null;
+}
+
+/** Turn a plan's share link and QR code on or off. Returns the new setting, or null when the plan is not the caller's. */
+export async function setPlanSharing(userId: string, id: string, enabled: boolean) {
+  const sql = await getSql();
+  const rows = await sql<{ share_enabled: boolean }>`update plans set share_enabled = ${enabled} where id = ${id} and user_id = ${userId} returning share_enabled`;
+  return rows[0]?.share_enabled ?? null;
+}
+
+/**
+ * Save a plan. Without `id` this makes a NEW saved plan (its own id, link and QR code), private until its owner shares it, so saving again
+ * keeps the earlier ones. With `id` it overwrites that plan (kept for callers that really want an update). Returns the plan's id and its short public id.
+ */
 export async function savePlan(
   userId: string,
   input: { id?: string; name: string; configId: string | null; stationCount: number; data: unknown },
@@ -125,16 +149,25 @@ export async function savePlan(
   const sql = await getSql();
   const json = JSON.stringify(input.data);
   if (input.id) {
-    const rows = await sql<{ id: string }>`
+    const rows = await sql<{ id: string; public_id: string }>`
       update plans set name = ${input.name}, config_id = ${input.configId}, station_count = ${input.stationCount},
         data = ${json}::jsonb, updated_at = now()
-      where id = ${input.id} and user_id = ${userId} returning id`;
-    if (rows[0]) return rows[0].id;
+      where id = ${input.id} and user_id = ${userId} returning id, public_id`;
+    if (rows[0]) return { id: rows[0].id, publicId: rows[0].public_id };
   }
-  const rows = await sql<{ id: string }>`
-    insert into plans (user_id, name, config_id, station_count, data)
-    values (${userId}, ${input.name}, ${input.configId}, ${input.stationCount}, ${json}::jsonb) returning id`;
-  return rows[0].id;
+  // The short id is random; in the unlikely case it is taken, the unique index refuses it and a new one is drawn.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const publicId = randomBytes(6).toString("hex");
+    try {
+      const rows = await sql<{ id: string }>`
+        insert into plans (user_id, name, config_id, station_count, data, public_id, share_enabled)
+        values (${userId}, ${input.name}, ${input.configId}, ${input.stationCount}, ${json}::jsonb, ${publicId}, false) returning id`;
+      return { id: rows[0].id, publicId };
+    } catch (err) {
+      if (attempt === 4 || !/plans_public_id_idx|duplicate key/i.test(String((err as Error)?.message))) throw err;
+    }
+  }
+  throw new Error("Could not save the plan");
 }
 
 export async function deletePlan(userId: string, id: string) {
@@ -147,7 +180,7 @@ export async function deletePlan(userId: string, id: string) {
 export const STATION_COLS = `id, owner_id, plan_id, slug, name, description, latitude, longitude, elevation_m,
   config_id, link, expected_metrics, status, is_public, api_key_hint, rate_limit_per_min,
   last_seen_at, last_values, created_at, chords_id, strict_metrics, source, remote, ncar_network, ncar_joined_at, gateway_id,
-  gdex_consent, gdex_steward, gdex_license, gdex_consent_at`;
+  gdex_consent, gdex_steward, gdex_license, gdex_consent_at, ncar_withheld, gdex_withheld`;
 
 export type StationRow = {
   id: string;
@@ -175,6 +208,10 @@ export type StationRow = {
   gateway_id: string | null;
   /** GDEX release consent: only stations in the NCAR network with a named steward are ever packaged. */
   gdex_consent: boolean;
+  /** Variables the owner does not share with the NCAR network (public files, the map and GDEX leave them out). */
+  ncar_withheld: string[];
+  /** Variables the owner does not share with GDEX, on top of those withheld from NCAR. */
+  gdex_withheld: string[];
   gdex_steward: string;
   gdex_license: string;
   gdex_consent_at: string | null;
@@ -203,13 +240,46 @@ export async function listPublicStations() {
 }
 
 /** A station the viewer may see: owner, admin, or anyone when it is public. */
-export async function getStationFor(slug: string, viewer: { userId: string; role: Role } | null) {
+export async function getStationFor(slug: string, viewer: { userId: string; role: Role } | null, shareToken?: string | null) {
   const sql = await getSql();
   const rows = await sql.query<StationRow>(`select ${STATION_COLS} from stations where slug = $1`, [slug]);
   const s = rows[0];
   if (!s) return null;
   const allowed = s.is_public || (viewer && (viewer.role === "admin" || viewer.userId === s.owner_id));
-  return allowed ? s : null;
+  if (allowed) return s;
+  // A private station can still be seen through its owner's view-only link: the right secret, with sharing switched on.
+  if (shareToken && shareToken.length >= 16 && shareToken.length <= 64) {
+    const hit = await sql.query<{ id: string }>("select id from stations where id = $1 and share_enabled and share_token = $2", [s.id, shareToken]);
+    if (hit[0]) return s;
+  }
+  return null;
+}
+
+/** Is this viewer seeing the station only because they hold its view-only link (not as its owner, an admin, or because it is public)? */
+export function viaShareLinkOnly(s: Pick<StationRow, "is_public" | "owner_id">, viewer: { userId: string; role: Role } | null) {
+  return !s.is_public && !(viewer && (viewer.role === "admin" || viewer.userId === s.owner_id));
+}
+
+/** The owner's view of a station's share link: on or off, and the secret to put in the link. */
+export async function getStationSharing(actor: { userId: string; role: Role }, id: string) {
+  const sql = await getSql();
+  const rows = await sql<{ share_enabled: boolean; share_token: string | null }>`
+    select share_enabled, share_token from stations where id = ${id} and (${isStaff(actor.role)} or owner_id = ${actor.userId})`;
+  if (!rows[0]) throw new Error("Station not found");
+  return { enabled: rows[0].share_enabled, token: rows[0].share_token };
+}
+
+/**
+ * Turn a station's view-only link on or off. Turning it on makes the secret the first time; `renew` makes a new one (the old link stops
+ * working at once). Turning it off keeps the secret, so turning it on again gives the same link, unless a new one is asked for.
+ */
+export async function setStationSharing(actor: { userId: string; role: Role }, id: string, input: { enabled: boolean; renew?: boolean }) {
+  const sql = await getSql();
+  const current = await getStationSharing(actor, id);
+  const token = input.enabled && (!current.token || input.renew) ? randomBytes(16).toString("base64url") : current.token;
+  await sql`update stations set share_enabled = ${input.enabled}, share_token = ${token} where id = ${id}`;
+  await audit(actor.userId, input.enabled ? (input.renew ? "station.share_renew" : "station.share_on") : "station.share_off", id);
+  return { enabled: input.enabled, token };
 }
 
 export type NewStation = {
@@ -253,6 +323,7 @@ export async function createStations(ownerId: string, items: NewStation[]) {
       ],
     );
     out.push({ station: rows[0], apiKey: k.key });
+    if (item.ncarNetwork) await recordSharing(rows[0].id, "ncar", "grant", ownerId);
   }
   await audit(ownerId, "station.create", null, { count: items.length });
   return out;
@@ -277,6 +348,7 @@ export async function updateStation(
 ) {
   const sql = await getSql();
   const admin = isStaff(actor.role);
+  const [before] = await sql.query<{ ncar_network: boolean }>("select ncar_network from stations where id = $1", [id]);
   if (patch.isPublic || patch.ncarNetwork) {
     // An imported CHORDS instrument is a private view of someone else's data. It stays in the importer's account.
     const [src] = await sql.query<{ source: string }>("select source from stations where id = $1", [id]);
@@ -331,6 +403,105 @@ export async function updateStation(
   if (!rows[0]) throw new Error("Station not found");
   forgetKeys();
   await audit(actor.userId, "station.update", id, patch);
+  // Who decided what, and when: a change of NCAR membership goes in the sharing record.
+  if (before && patch.ncarNetwork !== undefined && patch.ncarNetwork !== before.ncar_network) {
+    await recordSharing(id, "ncar", patch.ncarNetwork ? "grant" : "revoke", actor.userId);
+  }
+}
+
+// ── the sharing record: what an owner agreed to share with NCAR and GDEX, and what they kept back ─────────────────────────
+
+export type SharingProgram = "ncar" | "gdex";
+
+/** Every variable this station has: the ones it is set up for, its latest values, and anything it sent in the last 90 days. */
+export async function stationVariableNames(stationId: string): Promise<string[]> {
+  const sql = await getSql();
+  const [s] = await sql.query<{ expected_metrics: string[] | null; last_values: Record<string, unknown> | null }>(
+    "select expected_metrics, last_values from stations where id = $1",
+    [stationId],
+  );
+  const sent = await sql.query<{ metric: string }>("select distinct metric from measurements where station_id = $1 and time > now() - interval '90 days'", [stationId]);
+  return [...new Set([...(s?.expected_metrics ?? []), ...Object.keys(s?.last_values ?? {}), ...sent.map((r) => r.metric)])].sort();
+}
+
+/** What is withheld from a program right now. GDEX only takes what is also shared with NCAR, so its list includes the NCAR one. */
+export function effectiveWithheld(s: Pick<StationRow, "ncar_withheld" | "gdex_withheld">, program: SharingProgram): string[] {
+  const ncar = s.ncar_withheld ?? [];
+  return program === "ncar" ? [...ncar] : [...new Set([...ncar, ...(s.gdex_withheld ?? [])])];
+}
+
+/**
+ * Add a line to the station's sharing record: what the owner did (join, leave, or change which variables are shared), when, and which
+ * variables were shared and which were withheld at that moment. Rows are only ever added.
+ */
+export async function recordSharing(
+  stationId: string,
+  program: SharingProgram,
+  action: "grant" | "revoke" | "scope",
+  actorId: string | null,
+  extra: { steward?: string; license?: string } = {},
+) {
+  const sql = await getSql();
+  const [s] = await sql.query<StationRow>(`select ${STATION_COLS} from stations where id = $1`, [stationId]);
+  if (!s) return;
+  const all = await stationVariableNames(stationId);
+  const withheld = effectiveWithheld(s, program).filter((v) => all.includes(v) || true);
+  const shared = action === "revoke" ? [] : all.filter((v) => !withheld.includes(v));
+  await sql.query(
+    `insert into data_sharing_log (station_id, program, action, shared_variables, withheld_variables, steward, license, actor_id)
+     values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [stationId, program, action, shared, action === "revoke" ? all : withheld, extra.steward ?? (program === "gdex" ? s.gdex_steward : ""), extra.license ?? (program === "gdex" ? s.gdex_license : ""), actorId],
+  );
+}
+
+export type SharingLine = {
+  id: number;
+  program: SharingProgram;
+  action: "grant" | "revoke" | "scope";
+  at: string;
+  shared_variables: string[];
+  withheld_variables: string[];
+  steward: string;
+  license: string;
+  actor_id: string | null;
+};
+
+/** The owner's view of the record: where each program stands, the variables with their choices, and the whole history. */
+export async function getSharingRecord(actor: { userId: string; role: Role }, id: string) {
+  const sql = await getSql();
+  const [s] = await sql.query<StationRow>(`select ${STATION_COLS} from stations where id = $1 and ($2::bool or owner_id = $3)`, [id, isStaff(actor.role), actor.userId]);
+  if (!s) throw new Error("Station not found");
+  const variables = await stationVariableNames(id);
+  const history = await sql.query<SharingLine>(
+    `select id, program, action, at, shared_variables, withheld_variables, steward, license, actor_id
+     from data_sharing_log where station_id = $1 order by at desc, id desc limit 200`,
+    [id],
+  );
+  return {
+    variables,
+    ncar: { on: s.ncar_network, since: s.ncar_joined_at, withheld: s.ncar_withheld ?? [] },
+    gdex: { on: s.gdex_consent, since: s.gdex_consent_at, withheld: s.gdex_withheld ?? [], steward: s.gdex_steward, license: s.gdex_license },
+    history,
+  };
+}
+
+/**
+ * Choose which variables are NOT shared with a program. The choice is kept even while the program is off (it applies from the moment
+ * the station joins); when the program is on, the change goes in the record at once.
+ */
+export async function setWithheld(actor: { userId: string; role: Role }, id: string, program: SharingProgram, withheld: string[]) {
+  const sql = await getSql();
+  const [s] = await sql.query<StationRow>(`select ${STATION_COLS} from stations where id = $1 and ($2::bool or owner_id = $3)`, [id, isStaff(actor.role), actor.userId]);
+  if (!s) throw new Error("Station not found");
+  const clean = [...new Set(withheld.map((v) => v.trim()).filter((v) => /^[A-Za-z0-9_.:-]{1,40}$/.test(v)))].sort();
+  const column = program === "ncar" ? "ncar_withheld" : "gdex_withheld";
+  await sql.query(`update stations set ${column} = $2 where id = $1`, [id, clean]);
+  const on = program === "ncar" ? s.ncar_network : s.gdex_consent;
+  if (on) await recordSharing(id, program, "scope", actor.userId);
+  // Withholding from NCAR also changes what GDEX gets, so a station in GDEX records that too.
+  if (program === "ncar" && s.gdex_consent) await recordSharing(id, "gdex", "scope", actor.userId);
+  await audit(actor.userId, `${program}.withheld`, id, { withheld: clean });
+  return clean;
 }
 
 export async function rotateKey(actor: { userId: string; role: Role }, id: string) {
@@ -383,11 +554,12 @@ export async function stationSeries(stationId: string, metric: string, range: Ra
   );
 }
 
-export async function stationCsv(stationId: string, hours: number): Promise<string> {
+/** `hide`: variables left out (the ones the owner withholds, when someone other than the owner is reading). */
+export async function stationCsv(stationId: string, hours: number, hide: string[] = []): Promise<string> {
   const sql = await getSql();
   const rows = await sql<{ time: string; metric: string; value: number }>`
     select time, metric, value from measurements
-    where station_id = ${stationId} and time >= ${new Date(Date.now() - hours * 3600_000)}
+    where station_id = ${stationId} and time >= ${new Date(Date.now() - hours * 3600_000)} and not (metric = any(${hide}::text[]))
     order by time desc limit 200000`;
   return ["time,metric,value", ...rows.map((r) => `${new Date(r.time).toISOString()},${r.metric},${r.value}`)].join("\n");
 }
@@ -587,7 +759,8 @@ export async function mapStations(viewer: { userId: string; role: Role } | null)
     mine: Boolean(viewer && s.owner_id === viewer.userId),
     source: s.source,
     remote: s.remote ? { portal: s.remote.portal, instrumentId: s.remote.instrumentId } : null,
-    values: s.last_values ?? {},
+    // Someone else's station shows only the variables its owner shares with the network; the owner sees all of their own.
+    values: viewer && s.owner_id === viewer.userId ? (s.last_values ?? {}) : Object.fromEntries(Object.entries(s.last_values ?? {}).filter(([k]) => !(s.ncar_withheld ?? []).includes(k))),
   }));
 }
 

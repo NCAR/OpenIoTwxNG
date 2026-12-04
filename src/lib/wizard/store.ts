@@ -102,6 +102,11 @@ function sanitize(raw: unknown): Persisted | null {
   };
 }
 
+/** Make a saved or shared draft safe to use: fill in anything missing and drop anything unexpected. */
+export function sanitizeDraft(raw: unknown): Persisted | null {
+  return sanitize(raw);
+}
+
 export function encodeDraft(data: Persisted): string {
   const json = JSON.stringify({ ...data, checks: {} });
   const bytes = new TextEncoder().encode(json);

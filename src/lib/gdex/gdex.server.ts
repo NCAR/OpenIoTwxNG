@@ -7,7 +7,7 @@
  * assigns (PUBLISHED). Nothing ever goes out on its own: drafts are private, and only a person promotes one.
  */
 import { getSql } from "@/lib/db";
-import { audit, type Role } from "@/lib/platform/service.server";
+import { audit, recordSharing, type Role } from "@/lib/platform/service.server";
 import { cfFor } from "./cf";
 import { lastCompletePeriod, parsePeriod, recentPeriods, type Cadence, type Period } from "./period";
 import { buildRelease, type BuiltRelease, type DatasetInfo, type Issue, type Observation, type StationInfo, type StationSummary, type VariableSummary } from "./release";
@@ -137,7 +137,8 @@ export async function stationReadiness(stationId: string): Promise<(Readiness & 
   if (!s) return null;
   const [{ n, metrics }] = await sql.query<{ n: string; metrics: string[] | null }>(
     `select count(*)::text as n, array_agg(distinct metric) as metrics from measurements
-     where station_id = $1 and time > now() - interval '30 days'`,
+     where station_id = $1 and time > now() - interval '30 days'
+       and not (metric = any(coalesce((select ncar_withheld || gdex_withheld from stations where id = $1), '{}'::text[])))`,
     [stationId],
   );
   const names = (metrics ?? []).sort();
@@ -206,6 +207,7 @@ export async function setConsent(
     license,
     actor.userId,
   ]);
+  await recordSharing(stationId, "gdex", input.consent ? "grant" : "revoke", actor.userId, { steward, license });
   await audit(actor.userId, input.consent ? "gdex.consent.grant" : "gdex.consent.revoke", stationId, { steward, license });
 }
 
@@ -293,7 +295,9 @@ async function observations(stationId: string, period: Period): Promise<Observat
   const sql = await getSql();
   const rows = await sql.query<{ t: number; metric: string; value: number }>(
     `select extract(epoch from time)::float8 as t, metric, value from measurements
-     where station_id = $1 and time >= $2 and time < $3 order by time, metric`,
+     where station_id = $1 and time >= $2 and time < $3
+       and not (metric = any(coalesce((select ncar_withheld || gdex_withheld from stations where id = $1), '{}'::text[])))
+     order by time, metric`,
     [stationId, period.start.toISOString(), period.end.toISOString()],
   );
   const out: Observation[] = [];

@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>IoTwx Mesonet | Flash Station</title>
   <script>
+    // The same light or dark as the rest of the site (the toggle by the logo saves it as iotwx_theme in this browser).
     (function() {
-      if (true) { // light only, like the rest of the site (its header has no theme toggle)
-        document.documentElement.setAttribute('data-theme', 'light');
-      }
+      var dark = false;
+      try { dark = localStorage.getItem('iotwx_theme') === 'dark'; } catch (e) {}
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     })();
   </script>
   <style>
@@ -133,7 +134,6 @@
       <a href="/flash-wizard/index.html" aria-current="page" class="active">Flash</a>
       <span class="nav-sep" aria-hidden="true"></span>
       <span id="acct" style="display:contents"></span>
-      <button class="theme-toggle" id="themeToggle" aria-label="Toggle light/dark mode" type="button" hidden>🌙</button>
     </nav>
     <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="siteNav">
       <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="bars" d="M3 6H19M3 11H19M3 16H19"/><path class="cross" d="M4 4L18 18M18 4L4 18" style="display:none"/></svg>
@@ -1322,28 +1322,7 @@
   }
 </script>
 
-<script>
-  // ── Theme toggle ──
-  (function() {
-    const btn = document.getElementById('themeToggle');
-    const root = document.documentElement;
-    function updateIcon() {
-      btn.textContent = root.getAttribute('data-theme') === 'light' ? '🌙' : '☀️';
-    }
-    updateIcon();
-    btn.addEventListener('click', () => {
-      const isLight = root.getAttribute('data-theme') === 'light';
-      if (isLight) {
-        root.removeAttribute('data-theme');
-        localStorage.setItem('iotwx_theme', 'dark');
-      } else {
-        root.setAttribute('data-theme', 'light');
-        localStorage.setItem('iotwx_theme', 'light');
-      }
-      updateIcon();
-    });
-  })();
-</script>
+
 
 <script>
   (function () {

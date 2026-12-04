@@ -66,3 +66,75 @@
   link.addEventListener('focus', function () { if (link.matches(':focus-visible')) start(); });
   link.addEventListener('blur', stop);
 })();
+
+// Dark mode: a small hidden lever left of the logo (it fades in while the pointer is on the logo or the lever), and a row in the phone menu.
+// The choice is the same one the main site uses (iotwx_theme in this browser).
+(function () {
+  var link = document.querySelector('a.site-logo');
+  if (!link || !link.parentNode) return;
+  var root = document.documentElement;
+  var SUN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  var MOON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+
+  var group = document.createElement('div');
+  group.className = 'logo-group';
+  link.parentNode.insertBefore(group, link);
+  group.appendChild(link);
+  var zone = document.createElement('div');
+  zone.className = 'theme-zone';
+  zone.setAttribute('data-testid', 'theme-zone');
+  var lever = document.createElement('button');
+  lever.type = 'button';
+  lever.className = 'theme-lever';
+  lever.setAttribute('role', 'switch');
+  lever.setAttribute('aria-label', 'Dark mode');
+  lever.innerHTML = '<span class="lever-track"></span><span class="lever-knob"></span>';
+  zone.appendChild(lever);
+  group.appendChild(zone);
+
+  var row = document.createElement('button');
+  row.type = 'button';
+  row.className = 'theme-row';
+  row.setAttribute('role', 'switch');
+  row.setAttribute('aria-label', 'Dark mode');
+  row.innerHTML = '<span class="row-icon"></span><span class="row-text"><span>Dark mode</span><small></small></span><span class="row-switch" aria-hidden="true"><span class="row-knob"></span></span>';
+  var nav = document.getElementById('siteNav');
+  var acct = document.getElementById('acct');
+  if (nav) nav.insertBefore(row, acct || null);
+
+  function dark() { return root.getAttribute('data-theme') === 'dark'; }
+  function sync() {
+    var d = dark();
+    lever.setAttribute('aria-checked', String(d));
+    row.setAttribute('aria-checked', String(d));
+    row.querySelector('.row-icon').innerHTML = d ? MOON : SUN;
+    row.querySelector('.row-knob').innerHTML = d ? MOON : SUN;
+    row.querySelector('small').textContent = d ? 'On: very dark blue' : 'Off: white pages';
+  }
+  function toggle() {
+    var next = !dark();
+    root.classList.add('theme-fade');
+    root.setAttribute('data-theme', next ? 'dark' : 'light');
+    try { localStorage.setItem('iotwx_theme', next ? 'dark' : 'light'); } catch (e) {}
+    sync();
+    setTimeout(function () { root.classList.remove('theme-fade'); }, 450);
+  }
+  lever.addEventListener('click', toggle);
+  row.addEventListener('click', toggle);
+  window.addEventListener('storage', function (e) {
+    if (e.key !== 'iotwx_theme') return;
+    root.setAttribute('data-theme', e.newValue === 'dark' ? 'dark' : 'light');
+    sync();
+  });
+  sync();
+
+  // Shown at once; hidden only after a short wait, so the fade-in has finished and the fade-out is always the full, slow one.
+  var timer = null;
+  function on() { clearTimeout(timer); lever.classList.add('shown'); }
+  function off() { clearTimeout(timer); timer = setTimeout(function () { lever.classList.remove('shown'); }, 350); }
+  group.addEventListener('pointerenter', on);
+  group.addEventListener('pointerleave', off);
+  group.addEventListener('focusin', function (e) { if (e.target.matches && e.target.matches(':focus-visible')) on(); });
+  group.addEventListener('focusout', off);
+  if (group.matches(':hover')) on();
+})();

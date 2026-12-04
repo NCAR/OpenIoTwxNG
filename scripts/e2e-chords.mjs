@@ -34,10 +34,11 @@ page.on("pageerror", (e) => !/ViewTransition|Transition was aborted/.test(e.mess
 try {
   // Account + a station created by hand with chosen variables.
   await page.goto(`${base}/login?next=/account`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /create an account/i }).click();
+  await page.getByRole("tab", { name: /sign up/i }).click();
   await page.getByLabel("Name").fill("Chords Tester");
   await page.getByLabel("Email").fill(`chords-${Date.now()}@example.com`);
-  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
+  await page.getByLabel("Confirm password").fill("correct-horse-battery");
   await page.getByRole("button", { name: /^create account$/i }).click();
   await page.waitForURL((u) => u.pathname === "/account");
   await page.getByRole("heading", { name: "Chords Tester" }).waitFor();

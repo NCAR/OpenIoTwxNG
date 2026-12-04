@@ -159,6 +159,7 @@ export async function exportRows(stationId: string, from: Date, to: Date, limit 
   return sql<ExportRow>`
     select time, metric, value from measurements
     where station_id = ${stationId} and time >= ${from} and time <= ${to}
+      and not (metric = any(coalesce((select ncar_withheld from stations where id = ${stationId}), '{}'::text[])))
     order by time asc limit ${limit}`;
 }
 

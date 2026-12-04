@@ -40,6 +40,7 @@ import { Route as GdexManifestDotjsonRouteImport } from './routes/gdex.manifest[
 import { Route as HubSplatRouteImport } from './routes/hub.$'
 import { Route as InstrumentsFileRouteImport } from './routes/instruments.$file'
 import { Route as MeasurementsUrl_createRouteImport } from './routes/measurements.url_create'
+import { Route as PIdRouteImport } from './routes/p.$id'
 import { Route as StationsIndexRouteImport } from './routes/stations.index'
 import { Route as StationsSlugRouteImport } from './routes/stations.$slug'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -206,6 +207,11 @@ const MeasurementsUrl_createRoute = MeasurementsUrl_createRouteImport.update({
   path: '/measurements/url_create',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PIdRoute = PIdRouteImport.update({
+  id: '/p/$id',
+  path: '/p/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StationsIndexRoute = StationsIndexRouteImport.update({
   id: '/stations/',
   path: '/stations/',
@@ -288,6 +294,7 @@ export interface FileRoutesByFullPath {
   '/hub/$': typeof HubSplatRoute
   '/instruments/$file': typeof InstrumentsFileRoute
   '/measurements/url_create': typeof MeasurementsUrl_createRoute
+  '/p/$id': typeof PIdRoute
   '/stations/$slug': typeof StationsSlugRoute
   '/gdex/': typeof GdexIndexRoute
   '/stations/': typeof StationsIndexRoute
@@ -331,6 +338,7 @@ export interface FileRoutesByTo {
   '/hub/$': typeof HubSplatRoute
   '/instruments/$file': typeof InstrumentsFileRoute
   '/measurements/url_create': typeof MeasurementsUrl_createRoute
+  '/p/$id': typeof PIdRoute
   '/stations/$slug': typeof StationsSlugRoute
   '/gdex': typeof GdexIndexRoute
   '/stations': typeof StationsIndexRoute
@@ -375,6 +383,7 @@ export interface FileRoutesById {
   '/hub/$': typeof HubSplatRoute
   '/instruments/$file': typeof InstrumentsFileRoute
   '/measurements/url_create': typeof MeasurementsUrl_createRoute
+  '/p/$id': typeof PIdRoute
   '/stations/$slug': typeof StationsSlugRoute
   '/gdex/': typeof GdexIndexRoute
   '/stations/': typeof StationsIndexRoute
@@ -420,6 +429,7 @@ export interface FileRouteTypes {
     | '/hub/$'
     | '/instruments/$file'
     | '/measurements/url_create'
+    | '/p/$id'
     | '/stations/$slug'
     | '/gdex/'
     | '/stations/'
@@ -463,6 +473,7 @@ export interface FileRouteTypes {
     | '/hub/$'
     | '/instruments/$file'
     | '/measurements/url_create'
+    | '/p/$id'
     | '/stations/$slug'
     | '/gdex'
     | '/stations'
@@ -506,6 +517,7 @@ export interface FileRouteTypes {
     | '/hub/$'
     | '/instruments/$file'
     | '/measurements/url_create'
+    | '/p/$id'
     | '/stations/$slug'
     | '/gdex/'
     | '/stations/'
@@ -550,6 +562,7 @@ export interface RootRouteChildren {
   HubSplatRoute: typeof HubSplatRoute
   InstrumentsFileRoute: typeof InstrumentsFileRoute
   MeasurementsUrl_createRoute: typeof MeasurementsUrl_createRoute
+  PIdRoute: typeof PIdRoute
   StationsSlugRoute: typeof StationsSlugRoute
   GdexIndexRoute: typeof GdexIndexRoute
   StationsIndexRoute: typeof StationsIndexRoute
@@ -780,6 +793,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MeasurementsUrl_createRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/p/$id': {
+      id: '/p/$id'
+      path: '/p/$id'
+      fullPath: '/p/$id'
+      preLoaderRoute: typeof PIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/stations/': {
       id: '/stations/'
       path: '/stations'
@@ -898,6 +918,7 @@ const rootRouteChildren: RootRouteChildren = {
   HubSplatRoute: HubSplatRoute,
   InstrumentsFileRoute: InstrumentsFileRoute,
   MeasurementsUrl_createRoute: MeasurementsUrl_createRoute,
+  PIdRoute: PIdRoute,
   StationsSlugRoute: StationsSlugRoute,
   GdexIndexRoute: GdexIndexRoute,
   StationsIndexRoute: StationsIndexRoute,

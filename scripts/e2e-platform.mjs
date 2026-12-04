@@ -27,10 +27,11 @@ page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 try {
   // Sign up.
   await page.goto(`${base}/login?next=/account`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /create an account/i }).click();
+  await page.getByRole("tab", { name: /sign up/i }).click();
   await page.getByLabel("Name").fill("E2E Tester");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("correct-horse-battery");
+  await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
+  await page.getByLabel("Confirm password").fill("correct-horse-battery");
   await page.getByRole("button", { name: /^create account$/i }).click();
   await page.waitForURL("**/account", { timeout: 20000 });
   await page.getByRole("heading", { name: "E2E Tester" }).waitFor();

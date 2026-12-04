@@ -1,5 +1,6 @@
 import { LocateFixed, Search } from "lucide-react";
 import { useState } from "react";
+import { PlaceInput, placeLabel } from "@/components/place-suggest";
 import { geocode, locate } from "@/lib/place/geocode";
 import { LOCATION_PLACEHOLDER, questionTitle } from "@/lib/wizard/questions";
 import { useDraft } from "@/lib/wizard/store";
@@ -52,19 +53,19 @@ export function LocationPicker({ compact = false }: { compact?: boolean }) {
         </label>
       ) : null}
       <div className="mt-2 flex flex-wrap gap-2">
-        <input
+        <PlaceInput
           id="site-location"
           value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              void search();
-            }
+          onChange={setText}
+          onEnter={() => void search()}
+          onPick={(hit) => {
+            const label = placeLabel(hit);
+            setLocation({ lat: hit.latitude, lon: hit.longitude, label });
+            setText(label);
+            setNote("");
           }}
           placeholder={LOCATION_PLACEHOLDER}
-          className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-4 py-3 text-ink"
-          autoComplete="off"
+          className="w-full rounded-lg border border-line bg-panel px-4 py-3 text-ink"
         />
         <button
           type="button"

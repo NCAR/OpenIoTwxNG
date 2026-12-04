@@ -47,6 +47,12 @@ function Root() {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Dark mode is chosen with the toggle in the header and kept in this browser. Set it before the first paint, so a dark page never flashes light. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "try{if(localStorage.getItem('iotwx_theme')==='dark')document.documentElement.setAttribute('data-theme','dark')}catch(e){}",
+          }}
+        />
         <HeadContent />
       </head>
       <body>

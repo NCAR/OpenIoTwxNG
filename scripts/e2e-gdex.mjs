@@ -51,10 +51,11 @@ try {
   // 1. An owner (first account on a fresh server, so also the super-admin) with a located station that has readings.
   const email = `gdex-${stamp}@example.com`;
   await page.goto(`${base}/login?next=/account`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /create an account/i }).click();
+  await page.getByRole("tab", { name: /sign up/i }).click();
   await page.getByLabel("Name").fill("Steward Sam");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Confirm password").fill(PASSWORD);
   await page.getByRole("button", { name: /^create account$/i }).click();
   await page.waitForURL((u) => u.pathname === "/account");
   await page.getByText("Add a station by hand").click();
@@ -111,7 +112,7 @@ try {
   // 3. Admin: description first (a release needs a contact), then check and build.
   await page.goto(`${base}/admin/login`, { waitUntil: "networkidle" });
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("heading", { name: "Network operations" }).waitFor({ timeout: 15000 });
   await page.getByRole("tab", { name: "gdex" }).click();

@@ -37,10 +37,11 @@ try {
   // ── an account and a station ──
   const email = `flash-${stamp}@example.com`;
   await page.goto(`${base}/login?next=/account`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /create an account/i }).click();
+  await page.getByRole("tab", { name: /sign up/i }).click();
   await page.getByLabel("Name").fill("Flash Owner");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Confirm password").fill(PASSWORD);
   await page.getByRole("button", { name: /^create account$/i }).click();
   await page.waitForURL((u) => u.pathname === "/account");
   await page.getByRole("heading", { name: "Flash Owner" }).waitFor();
@@ -69,7 +70,7 @@ try {
   const key2 = await page.locator("#esp_up_key").inputValue();
   expect(key2.startsWith("iotwx_") && key2 !== firstKey, "the station key is filled in, and it is a new one");
   expect((await page.locator("#esp_up_host").inputValue()) === new URL(base).host, "the site address is this site");
-  expect(await page.locator("#esp_up_key").getAttribute("type") === "password", "the key box hides the key");
+  expect(await page.locator("#esp_up_key").getAttribute("data-masked") === "true", "the key box hides the key");
 
   // ── only Wi-Fi is left to type ──
   await page.locator("#esp_wifi_ssid").fill("Test Network");
@@ -124,11 +125,13 @@ try {
   await page.locator("#espAdvToggle").click();
   const keyNew = await page.locator("#esp_up_key").inputValue();
   expect(keyNew.startsWith("iotwx_") && (await page.locator("#esp_dest").inputValue()) === "https", "after Continue the key is fed to the form, set to HTTPS upload");
-  expect(await page.locator("#esp_up_key").getAttribute("type") === "password", "the key shows as dots at first");
+  expect(await page.locator("#esp_up_key").getAttribute("data-masked") === "true", "the key shows as dots at first");
+  expect(await page.locator('#configForm input[type="password"]').count() === 0 || !(await page.evaluate(() => CSS.supports("-webkit-text-security", "disc"))), "the flasher has no real password boxes (so the browser has nothing to offer to save)");
+  expect((await page.locator("#configForm").getAttribute("autocomplete")) === "off", "and the form asks browsers not to autofill");
   await page.locator("#esp_keyEye").click();
-  expect(await page.locator("#esp_up_key").getAttribute("type") === "text" && (await page.locator("#esp_up_key").inputValue()) === keyNew, "the eye shows the key");
+  expect(await page.locator("#esp_up_key").getAttribute("data-masked") === "false" && (await page.locator("#esp_up_key").inputValue()) === keyNew, "the eye shows the key");
   await page.locator("#esp_keyEye").click();
-  expect(await page.locator("#esp_up_key").getAttribute("type") === "password", "and hides it again");
+  expect(await page.locator("#esp_up_key").getAttribute("data-masked") === "true", "and hides it again");
   expect(await page.locator("#esp_keyCopy").isVisible() && /one board by hand|another board by hand/.test(await page.locator("#httpsFields .field-hint").innerText()), "there is a Copy button and one line saying what the key is for");
   expect(await page.locator("#esp32Dropzone").evaluate((e) => getComputedStyle(e).backgroundColor === "rgb(255, 255, 255)"), "the config.json drop zone under Advanced is white");
   

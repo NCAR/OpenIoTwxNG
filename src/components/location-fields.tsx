@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { btnGhost, btnPrimary } from "@/components/platform-ui";
+import { PlaceInput, placeLabel } from "@/components/place-suggest";
 import { geocode, locateDetailed, lookupElevation } from "@/lib/place/geocode";
 import { editStation } from "@/lib/platform/api";
 
@@ -92,14 +93,16 @@ export function LocationFields({ value, onChange }: { value: Place; onChange: (n
       <div className="flex flex-wrap items-end gap-2">
         <label className="grid min-w-[14rem] flex-1 gap-1 text-sm">
           Search for the place
-          <input
+          <PlaceInput
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                void search();
-              }
+            onChange={setQuery}
+            onEnter={() => void search()}
+            onPick={(hit) => {
+              const label = placeLabel(hit);
+              setQuery(label);
+              const elev = Number(hit.elevation);
+              onChange({ lat: hit.latitude.toFixed(5), lon: hit.longitude.toFixed(5), ...(Number.isFinite(elev) ? { elev: String(Math.round(elev)) } : {}) });
+              setNote({ text: `Chose ${label}.${Number.isFinite(elev) ? ` Elevation ${Math.round(elev)} m.` : ""}`, bad: false });
             }}
             placeholder="Town, ZIP, or address"
             className={input}

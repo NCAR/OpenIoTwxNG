@@ -40,13 +40,13 @@ function LibraryPage() {
         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
           <a
             href={DOCS.stlZip}
-            className="inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-5 text-sm font-medium text-white hover:bg-brand-deep"
+            className="inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-5 text-sm font-medium text-white hover:brightness-110"
           >
             Download STL zip
           </a>
           <a
             href={DOCS.firmwareZip}
-            className="inline-flex min-h-11 items-center justify-center rounded-md border border-line bg-white px-5 text-sm hover:border-brand"
+            className="inline-flex min-h-11 items-center justify-center rounded-md border border-line bg-card px-5 text-sm hover:border-brand"
           >
             Download Atom Lite source
           </a>

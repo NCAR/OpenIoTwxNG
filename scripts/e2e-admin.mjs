@@ -28,10 +28,11 @@ const open = async () => (await browser.newContext()).newPage();
 
 async function signUp(page, email, name) {
   await page.goto(`${base}/login?next=/account`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /create an account/i }).click();
+  await page.getByRole("tab", { name: /sign up/i }).click();
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Confirm password").fill(PASSWORD);
   await page.getByRole("button", { name: /^create account$/i }).click();
   await page.waitForURL((u) => u.pathname === "/account");
   await page.getByRole("heading", { name }).waitFor();
@@ -40,7 +41,7 @@ async function signUp(page, email, name) {
 async function staffLogin(page, email, password = PASSWORD) {
   await page.goto(`${base}/admin/login`, { waitUntil: "networkidle" });
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
@@ -111,11 +112,11 @@ try {
   const cy2 = await open();
   await cy2.goto(`${base}/login`, { waitUntil: "networkidle" });
   await cy2.getByLabel("Email").fill(people.cy);
-  await cy2.getByLabel("Password").fill(PASSWORD);
+  await cy2.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await cy2.getByRole("button", { name: "Sign in", exact: true }).click();
   await cy2.getByRole("alert").waitFor({ timeout: 15000 });
   ok("old password no longer works after a reset");
-  await cy2.getByLabel("Password").fill(temp);
+  await cy2.getByLabel("Password", { exact: true }).fill(temp);
   await cy2.getByRole("button", { name: "Sign in", exact: true }).click();
   await cy2.waitForURL((u) => u.pathname === "/account", { timeout: 15000 });
   ok("temporary password signs the person in");

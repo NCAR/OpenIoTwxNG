@@ -140,6 +140,7 @@ export async function handleHub(request: Request, path: string): Promise<Respons
     const rows = await sql.query<{ metric: string; v: number; ts: string }>(
       `select metric, case when metric like 'rain%' then sum(value) else avg(value) end as v, date_trunc('hour', time) as ts
        from measurements where station_id = $1 and time > now() - make_interval(hours => $2)
+         and not (metric = any(coalesce((select ncar_withheld from stations where id = $1), '{}'::text[])))
        group by metric, date_trunc('hour', time) order by ts asc`,
       [s.id, hours],
     );

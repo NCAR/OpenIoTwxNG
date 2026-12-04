@@ -24,6 +24,45 @@
   --color-warn: #b45309;
 }
 
+/* The page behind everything, and the color-scheme the browser uses for its own controls and scrollbars. */
+:root {
+  --page-bg: #ffffff;
+  color-scheme: light;
+}
+
+/* Dark mode: every white background becomes deep blue, dark text becomes white and soft white. Chosen with the toggle in the header
+   (stored as iotwx_theme in this browser) and set before the page paints, so it never flashes light first. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page-bg: #01060f;
+  --color-paper: #030b1b;
+  --color-paper-deep: #051126;
+  --color-card: #06142c;
+  --color-ink: #eef3ff;
+  --color-muted: #9fb2d6;
+  --color-line: #15294f;
+  --color-kelp: #7fb0ff;
+  --color-kelp-deep: #b6d0ff;
+  --color-moss: #0d2250;
+  --color-copper: #f0a45a;
+  --color-brand: #3b78f5;
+  --color-brand-deep: #b6d0ff;
+  --color-brand-soft: #0e2656;
+  --color-navy: #020a18;
+  --color-surface: #06142c;
+  --color-surface-2: #07090d;
+  --color-panel: #06142c;
+  --color-warn: #e3b341;
+}
+
+/* A short fade while the toggle is used, so the whole page changes color smoothly (not left on: it would slow every hover). */
+html.theme-fade,
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition: background-color 380ms ease, color 380ms ease, border-color 380ms ease, fill 380ms ease, stroke 380ms ease, box-shadow 380ms ease !important;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -33,7 +72,7 @@
   }
 
   body {
-    background: #ffffff;
+    background: var(--page-bg);
     color: var(--color-ink);
     font-family: var(--font-sans);
     line-height: 1.55;

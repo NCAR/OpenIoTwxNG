@@ -159,10 +159,11 @@ try {
   await page.goto(`${base}/login?next=/account`, { waitUntil: "domcontentloaded", timeout: 90000 });
   await page.waitForLoadState("networkidle", { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(800);
-  await page.getByRole("button", { name: /create an account/i }).click({ timeout: 90000 });
+  await page.getByRole("tab", { name: /sign up/i }).click({ timeout: 90000 });
   await page.getByLabel("Name").fill("Audit");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Confirm password").fill(PASSWORD);
   await page.getByRole("button", { name: /^create account$/i }).click();
   await page.waitForURL((u) => u.pathname === "/account");
   await audit("account", "/account");
@@ -186,7 +187,7 @@ try {
   // ── admin console, tab by tab ──
   await page.goto(`${base}/admin/login`, { waitUntil: "networkidle" });
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("heading", { name: "Network operations" }).waitFor({ timeout: 20000 });
   const tabs = await page.getByRole("tab").allInnerTexts();

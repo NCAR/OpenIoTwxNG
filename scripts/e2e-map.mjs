@@ -26,10 +26,11 @@ const watch = (page) => {
 
 async function signUp(page, email, name) {
   await page.goto(`${base}/login?next=/account`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /create an account/i }).click();
+  await page.getByRole("tab", { name: /sign up/i }).click();
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Confirm password").fill(PASSWORD);
   await page.getByRole("button", { name: /^create account$/i }).click();
   await page.waitForURL((u) => u.pathname === "/account");
   await page.getByRole("heading", { name }).waitFor();
@@ -190,7 +191,7 @@ try {
   // Admin database console (the first account on a fresh server is the super-admin).
   await page.goto(`${base}/admin/login`, { waitUntil: "networkidle" });
   await page.getByLabel("Email").fill(owner);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("heading", { name: "Network operations" }).waitFor({ timeout: 15000 });
   await page.getByRole("tab", { name: "database" }).click();

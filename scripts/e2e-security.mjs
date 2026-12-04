@@ -46,10 +46,11 @@ const b = await chromium.launch({ channel: process.env.PW_CHANNEL || undefined }
 async function signUp(ctx, name, email) {
   const page = await ctx.newPage();
   await page.goto(`${base}/login?next=/account`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /create an account/i }).click();
+  await page.getByRole("tab", { name: /sign up/i }).click();
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Confirm password").fill(PASSWORD);
   await page.getByRole("button", { name: /^create account$/i }).click();
   await page.waitForURL("**/account", { timeout: 25000 });
   await page.getByRole("heading", { name }).waitFor();
@@ -82,7 +83,7 @@ try {
   await boss.goto(`${base}/account`, { waitUntil: "networkidle" });
   ok(new URL(boss.url()).pathname === "/login", "the promoted account's old session was ended");
   await boss.getByLabel("Email").fill(LISTED);
-  await boss.getByLabel("Password").fill(PASSWORD);
+  await boss.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await boss.getByRole("button", { name: /^sign in$/i }).click();
   await boss.waitForURL("**/account", { timeout: 25000 });
   // In production a staff role only counts once two-step sign-in is on: the console stays shut until then.
@@ -132,14 +133,16 @@ try {
   const up = await userCtx.newPage();
   const stamp = Date.now();
   await up.goto(`${base}/login?next=/account`, { waitUntil: "networkidle" });
-  await up.getByRole("button", { name: /create an account/i }).click();
+  await up.getByRole("tab", { name: /sign up/i }).click();
   await up.getByLabel("Name").fill("Uploader");
   await up.getByLabel("Email").fill(`uploader-${stamp}@example.com`);
-  await up.getByLabel("Password").fill("abc123456");
+  await up.getByLabel("Password", { exact: true }).fill("abc123456");
+  await up.getByLabel("Confirm password").fill("abc123456");
   await up.getByRole("button", { name: /^create account$/i }).click();
   await up.waitForTimeout(2500);
   ok(new URL(up.url()).pathname === "/login", "a 9-character password is refused at sign-up");
-  await up.getByLabel("Password").fill(PASSWORD);
+  await up.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await up.getByLabel("Confirm password").fill(PASSWORD);
   await up.getByRole("button", { name: /^create account$/i }).click();
   await up.waitForURL("**/account", { timeout: 25000 });
   // The browser stores the cookie a moment after the page changes, so wait for it instead of reading at once.

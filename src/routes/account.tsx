@@ -2,7 +2,10 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Notice, ParamPicker, RequireUser, SetupCard, StationCard, btnGhost, btnPrimary } from "@/components/platform-ui";
-import { createStations, getMe, listMyStations, listPlans, listVariables, loadPlan, removePlan } from "@/lib/platform/api";
+import { createStations, getMe, listMyStations, listPlans, listVariables, loadPlan, removePlan, setPlanSharing } from "@/lib/platform/api";
+import { Share2 } from "lucide-react";
+import { Collapse } from "@/components/collapse";
+import { PlanShare } from "@/components/plan-share";
 import { ago, useAsync } from "@/lib/platform/hooks";
 import { useDraft, type Persisted } from "@/lib/wizard/store";
 import { confirmDialog } from "@/components/confirm-dialog";
@@ -31,6 +34,14 @@ function Account() {
   const stations = useAsync(() => listMyStations(), [], 15000);
   const [fresh, setFresh] = useState<{ station: { name: string; expected_metrics: string[] }; apiKey: string }[]>([]);
   const [busy, setBusy] = useState(false);
+  // Which saved plans have their share link and QR code open. Each opens and closes on its own; opening one leaves the others as they are.
+  const [sharing, setSharing] = useState<ReadonlySet<string>>(new Set());
+  const toggleSharing = (id: string) =>
+    setSharing((now) => {
+      const next = new Set(now);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const [vars, setVars] = useState<{ shortname: string; name: string; units: string; category: string }[]>([]);
   const [metrics, setMetrics] = useState<string[]>([]);
   const loadVars = () => void listVariables().then(setVars).catch(() => undefined);
@@ -140,17 +151,25 @@ function Account() {
         {plans.data?.length ? (
           <ul className="mt-4 grid gap-2">
             {plans.data.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3">
+              <li key={p.id} className="rounded-2xl border border-line bg-card px-4 py-3">
+               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="font-medium">{p.name}</p>
                   <p className="text-sm text-muted">
                     Configuration {p.config_id ?? "—"} · {p.station_count} station{p.station_count === 1 ? "" : "s"} · saved {ago(p.updated_at)}
+                    {p.public_id ? <> · id <span className="font-mono">{p.public_id}</span></> : null}
                   </p>
                 </div>
                 <div className="flex gap-2">
                   <button className={btnPrimary} onClick={() => void open(p.id)}>
                     Open
                   </button>
+                  {p.public_id ? (
+                    <button className={btnGhost} aria-expanded={sharing.has(p.id)} onClick={() => toggleSharing(p.id)}>
+                      <Share2 className="mr-1.5 inline size-4" aria-hidden="true" />
+                      {p.share_enabled ? "Share" : "Share (off)"}
+                    </button>
+                  ) : null}
                   <button
                     className={btnGhost}
                     onClick={async () => {
@@ -162,6 +181,26 @@ function Account() {
                     Delete
                   </button>
                 </div>
+               </div>
+               {p.public_id ? (
+                <Collapse open={sharing.has(p.id)}>
+                 <div className="pt-3">
+                   <PlanShare
+                     publicId={p.public_id}
+                     name={p.name}
+                     enabled={p.share_enabled}
+                     onToggle={async (next) => {
+                       try {
+                         await setPlanSharing({ data: { id: p.id, enabled: next } });
+                         await plans.reload();
+                       } catch (e) {
+                         toast.error(e instanceof Error ? e.message : "Could not change sharing");
+                       }
+                     }}
+                   />
+                 </div>
+                </Collapse>
+               ) : null}
               </li>
             ))}
           </ul>

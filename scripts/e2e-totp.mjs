@@ -61,7 +61,7 @@ export async function codeFor(secret) {
  */
 export async function enrolQuick(page, password) {
   await page.getByRole("button", { name: "Turn on two-step sign-in" }).click();
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByTestId("totp-secret").waitFor({ timeout: 15000 });
   const secret = (await page.getByTestId("totp-secret").innerText()).replace(/\s/g, "");

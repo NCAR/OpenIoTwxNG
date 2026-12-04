@@ -283,7 +283,7 @@ function StepBody({
           onClick={() => onPatch({ sharp: !answers.sharp })}
           className={cn(
             "mt-3 w-full rounded-lg border px-4 py-4 text-left transition-colors hover:border-brand hover:bg-brand-soft",
-            answers.sharp ? "border-brand bg-brand-soft" : "border-line bg-white",
+            answers.sharp ? "border-brand bg-brand-soft" : "border-line bg-card",
           )}
         >
           <span className="font-display text-lg">{questionTitle("sharp")}</span>

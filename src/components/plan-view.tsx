@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { PlanPublish } from "@/components/plan-publish";
-import { ArrowRight, Check, Copy, Cpu, Printer, RotateCcw, Zap } from "lucide-react";
+import { PlanRegister, PlanSave, usePlanPublish } from "@/components/plan-publish";
+import { ArrowRight, Check, Copy, Cpu, Printer, RotateCcw, Share2, Zap } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DecisionCards } from "@/components/decision-cards";
@@ -46,6 +46,7 @@ export function PlanView() {
   const [editing, setEditing] = useState<string | null>(null);
 
   const plan = useMemo(() => buildPlan(answers, siteName), [answers, siteName]);
+  const pub = usePlanPublish(plan);
   const signature = plan.suggestedGoals.map((goal) => `${goal.id}:${goal.text}`).join("|");
 
   useEffect(() => {
@@ -169,7 +170,7 @@ export function PlanView() {
           : "Share it as a draft. The four purposes below are a picture of this first pass, not a grade."}
       </p>
 
-      <PlanPublish plan={plan} />
+      <PlanSave pub={pub} />
 
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
@@ -211,6 +212,7 @@ export function PlanView() {
           ) : null}
 
           <FlashSection path={flashPath} stationCount={plan.stationCount} />
+          <PlanRegister pub={pub} />
 
           {!plan.hobby ? (
             <div className="mt-8">
@@ -363,7 +365,7 @@ export function PlanView() {
           </p>
         </div>
 
-        <aside className="h-fit rounded-2xl border border-line bg-card p-4 lg:sticky lg:top-4">
+        <aside className="h-fit rounded-2xl border border-line bg-card p-4">
           <p className="text-sm text-muted">Known add-on prices</p>
           <p className="mt-1 font-display text-3xl tabular-nums">{formatMoney(plan.addonCents)}</p>
           <p className="mt-2 text-sm text-muted">
@@ -419,10 +421,16 @@ export function PlanView() {
               type="button"
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line px-4 text-sm transition-colors duration-150 not-disabled:hover:border-brand not-disabled:hover:bg-paper-deep"
               onClick={() => {
+                // Signed in: this saves the plan, turns sharing on and copies its short link. Signed out: the whole plan is in a long link.
+                if (pub.user) {
+                  void pub.copyShareLink();
+                  return;
+                }
                 const url = `${window.location.origin}${window.location.pathname}#draft=${encodeURIComponent(encodeDraft(sharedPayload()))}`;
                 void copyText(url, "Link copied. Boxes you ticked stay on this device.");
               }}
             >
+              <Share2 className="size-4" aria-hidden="true" />
               Copy share link
             </button>
             <button
@@ -671,7 +679,7 @@ function FlashSection({ path, stationCount }: { path: FlashPath | null; stationC
         <p className="mt-2 max-w-xl text-sm text-blue-100/85">{path.why}</p>
         <a
           href={path.href}
-          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-md bg-white px-5 text-sm font-semibold text-brand-deep hover:bg-blue-50"
+          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-md bg-white px-5 text-sm font-semibold text-[#0a2a6b] hover:bg-blue-50"
         >
           <Zap className="size-4" aria-hidden="true" />
           Open the web flasher

@@ -62,7 +62,7 @@ function Home() {
           <div className="no-print mt-8 flex flex-wrap gap-3">
             <a
               href="#start"
-              className="btn-glow inline-flex min-h-11 items-center rounded-md bg-white px-5 text-sm font-semibold text-brand-deep hover:bg-blue-50"
+              className="btn-glow inline-flex min-h-11 items-center rounded-md bg-white px-5 text-sm font-semibold text-[#0a2a6b] hover:bg-blue-50"
             >
               Plan a station
             </a>
@@ -106,7 +106,7 @@ function Home() {
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    className="inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-medium text-white hover:bg-brand-deep"
+                    className="inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-medium text-white hover:brightness-110"
                     onClick={() => {
                       reset();
                       setConfirmDiscard(false);
@@ -117,7 +117,7 @@ function Home() {
                   </button>
                   <button
                     type="button"
-                    className="inline-flex min-h-11 items-center justify-center rounded-md border border-line bg-white px-4 text-sm transition-colors duration-150 not-disabled:hover:border-brand not-disabled:hover:bg-paper-deep"
+                    className="inline-flex min-h-11 items-center justify-center rounded-md border border-line bg-card px-4 text-sm transition-colors duration-150 not-disabled:hover:border-brand not-disabled:hover:bg-paper-deep"
                     onClick={() => setConfirmDiscard(false)}
                   >
                     Keep it
@@ -132,7 +132,7 @@ function Home() {
                 <div className="flex items-center gap-2">
                   <Link
                     to={step === "review" ? "/plan" : "/wizard"}
-                    className="inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-medium text-white hover:bg-brand-deep"
+                    className="inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-medium text-white hover:brightness-110"
                   >
                     Continue the draft
                   </Link>
@@ -141,7 +141,7 @@ function Home() {
                     aria-label="Discard draft"
                     title="Discard draft"
                     onClick={() => setConfirmDiscard(true)}
-                    className="grid size-11 place-items-center rounded-md border border-line bg-white text-muted hover:border-brand hover:text-ink"
+                    className="grid size-11 place-items-center rounded-md border border-line bg-card text-muted hover:border-brand hover:text-ink"
                   >
                     <Trash2 className="size-4" aria-hidden="true" />
                   </button>
@@ -219,7 +219,7 @@ function Home() {
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {PURPOSES.map((item) => (
-              <article key={item.id} className="rounded-lg border border-line bg-white px-4 py-4">
+              <article key={item.id} className="rounded-lg border border-line bg-card px-4 py-4">
                 <p className="font-mono text-xs tracking-wide text-brand uppercase">{item.term}</p>
                 <h3 className="mt-1 text-xl">{item.plain}</h3>
                 <p className="mt-2 text-sm text-muted">{item.guide}</p>
@@ -232,19 +232,19 @@ function Home() {
           <p className="eyebrow">06 / after the plan</p>
           <h2 className="mt-2 text-2xl">Where the draft goes next</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <Link to="/analysis" className="rounded-lg border border-line bg-white px-4 py-4 transition-colors duration-150 not-disabled:hover:border-brand not-disabled:hover:bg-paper-deep">
+            <Link to="/analysis" className="rounded-lg border border-line bg-card px-4 py-4 transition-colors duration-150 not-disabled:hover:border-brand not-disabled:hover:bg-paper-deep">
               <span className="font-mono text-xs text-brand">Analysis</span>
               <span className="mt-1 block text-sm text-muted">
                 Station record, vulnerability index, and the choice to archive in GDEX.
               </span>
             </Link>
-            <Link to="/forecast" className="rounded-lg border border-line bg-white px-4 py-4 transition-colors duration-150 not-disabled:hover:border-brand not-disabled:hover:bg-paper-deep">
+            <Link to="/forecast" className="rounded-lg border border-line bg-card px-4 py-4 transition-colors duration-150 not-disabled:hover:border-brand not-disabled:hover:bg-paper-deep">
               <span className="font-mono text-xs text-brand">Forecast</span>
               <span className="mt-1 block text-sm text-muted">
                 History, now, and the next day. CREDIT on this browser, BOINC, or CIRRUS.
               </span>
             </Link>
-            <Link to="/community" className="rounded-lg border border-line bg-white px-4 py-4 transition-colors duration-150 not-disabled:hover:border-brand not-disabled:hover:bg-paper-deep">
+            <Link to="/community" className="rounded-lg border border-line bg-card px-4 py-4 transition-colors duration-150 not-disabled:hover:border-brand not-disabled:hover:bg-paper-deep">
               <span className="font-mono text-xs text-brand">Community</span>
               <span className="mt-1 block text-sm text-muted">
                 The build collective: print queue, shared printers, and spare parts.
@@ -264,7 +264,7 @@ function Home() {
                 NetCDF with coordinates, units and metadata, and a DOI so others can cite it.
               </p>
             </div>
-            <Link to="/gdex" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border border-line bg-white px-5 text-sm font-medium hover:border-brand">
+            <Link to="/gdex" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border border-line bg-card px-5 text-sm font-medium hover:border-brand">
               How data reaches GDEX
             </Link>
           </div>

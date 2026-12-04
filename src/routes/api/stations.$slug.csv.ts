@@ -15,7 +15,8 @@ export const Route = createFileRoute("/api/stations/$slug/csv")({
         );
         if (!station) return new Response("Not found", { status: 404 });
         const hours = Math.min(24 * 365, Math.max(1, Number(new URL(request.url).searchParams.get("hours")) || 24));
-        return new Response(await svc.stationCsv(station.id, hours), {
+        const isOwner = Boolean(profile && !profile.suspended && (profile.role !== "user" || profile.userId === station.owner_id));
+        return new Response(await svc.stationCsv(station.id, hours, isOwner ? [] : station.ncar_withheld ?? []), {
           headers: {
             "content-type": "text/csv; charset=utf-8",
             "content-disposition": `attachment; filename="${station.slug}.csv"`,

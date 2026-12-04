@@ -38,10 +38,11 @@ const open = async () => (await browser.newContext()).newPage();
 
 async function signUp(page, email, name) {
   await page.goto(`${base}/login?next=/account`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /create an account/i }).click();
+  await page.getByRole("tab", { name: /sign up/i }).click();
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Confirm password").fill(PASSWORD);
   await page.getByRole("button", { name: /^create account$/i }).click();
   await page.waitForURL((u) => u.pathname === "/account");
   await page.getByRole("heading", { name }).waitFor();
@@ -52,11 +53,11 @@ const status = (page) => page.getByTestId("two-factor-status");
 /** Turn on two-step sign-in from the account page. Returns the key and the backup codes. */
 async function enrol(page) {
   await page.getByRole("button", { name: "Turn on two-step sign-in" }).click();
-  await page.getByLabel("Password").fill("not-the-password");
+  await page.getByLabel("Password", { exact: true }).fill("not-the-password");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("alert").getByText("That password isn't right.").waitFor({ timeout: 15000 });
   ok("enrolling asks for the password and refuses a wrong one");
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByTestId("totp-secret").waitFor({ timeout: 15000 });
   const secret = (await page.getByTestId("totp-secret").innerText()).replace(/\s/g, "");
@@ -85,7 +86,7 @@ async function enrol(page) {
 async function passwordStep(page, email, where = "/login") {
   await page.goto(`${base}${where}`, { waitUntil: "networkidle" });
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 

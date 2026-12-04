@@ -229,10 +229,11 @@ try {
   watch(adm);
   const email = `support-${stamp}@example.com`;
   await adm.goto(`${base}/login?next=/contact`, { waitUntil: "networkidle" });
-  await adm.getByRole("button", { name: /create an account/i }).click();
+  await adm.getByRole("tab", { name: /sign up/i }).click();
   await adm.getByLabel("Name").fill("Admin Alex");
   await adm.getByLabel("Email").fill(email);
-  await adm.getByLabel("Password").fill(PASSWORD);
+  await adm.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await adm.getByLabel("Confirm password").fill(PASSWORD);
   await adm.getByRole("button", { name: /^create account$/i }).click();
   await adm.waitForURL((u) => u.pathname === "/contact");
   let prefilled = false;
@@ -244,7 +245,7 @@ try {
 
   await adm.goto(`${base}/admin/login`, { waitUntil: "networkidle" });
   await adm.getByLabel("Email").fill(email);
-  await adm.getByLabel("Password").fill(PASSWORD);
+  await adm.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await adm.getByRole("button", { name: "Sign in" }).click();
   await adm.getByRole("heading", { name: "Network operations" }).waitFor({ timeout: 15000 });
   await adm.getByRole("tab", { name: "support" }).click();

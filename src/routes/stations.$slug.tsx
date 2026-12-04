@@ -3,7 +3,9 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CopyBlock, Notice, ParamPicker, StatusDot, TimeChart, btnGhost, btnPrimary } from "@/components/platform-ui";
-import { chordsSyncNow, editStation, listVariables, newKey, removeStation, setStationParams, stationView } from "@/lib/platform/api";
+import { chordsSyncNow, editStation, getStationSharing, listVariables, newKey, removeStation, setStationParams, setStationSharing, stationView } from "@/lib/platform/api";
+import { LinkShare } from "@/components/plan-share";
+import { SharingRecord } from "@/components/sharing-record";
 import { ago, useAsync } from "@/lib/platform/hooks";
 import { metricInfo, RANGES, type Range } from "@/lib/platform/metrics";
 import { cn } from "@/lib/utils";
@@ -14,23 +16,28 @@ import { PlaceForm } from "@/components/location-fields";
 
 export const Route = createFileRoute("/stations/$slug")({
   head: () => ({ meta: [{ title: "Station | OpenIoTwx" }] }),
+  // ?share=<secret> is the owner's view-only link: it opens a private station for whoever has it, until the owner turns it off.
+  validateSearch: (s: Record<string, unknown>): { share?: string } => ({ ...(typeof s.share === "string" && s.share ? { share: s.share.slice(0, 64) } : {}) }),
   component: StationPage,
 });
 
 function StationPage() {
   const { slug } = Route.useParams();
+  const { share } = Route.useSearch();
   const navigate = useNavigate();
   const [range, setRange] = useState<Range>("24h");
   const [metric, setMetric] = useState<string | undefined>();
   const [newApiKey, setNewApiKey] = useState<string | null>(null);
-  const view = useAsync(() => stationView({ data: { slug, range, metric } }), [slug, range, metric], 20000);
+  const view = useAsync(() => stationView({ data: { slug, range, metric, share } }), [slug, range, metric, share], 20000);
 
   if (view.loading && !view.data) return <p className="mx-auto max-w-5xl px-4 py-16 text-muted">Loading station…</p>;
   if (!view.data) {
     return (
       <main id="content" className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="font-display text-4xl">Station not found</h1>
-        <p className="mt-3 text-muted">It may be private, or it may have been removed. If it's yours, sign in first.</p>
+        <p className="mt-3 text-muted">
+          It may be private, or it may have been removed. If it's yours, sign in first. If you were sent a link, it may have been turned off: ask for a new one.
+        </p>
         <Link to="/stations" className={`${btnGhost} mt-6`}>
           See public stations
         </Link>
@@ -38,7 +45,7 @@ function StationPage() {
     );
   }
 
-  const { station, series, canEdit } = view.data;
+  const { station, series, canEdit, viaLink } = view.data;
   const active = view.data.metric;
   const info = active ? metricInfo(active) : null;
   const metrics = Object.entries(station.last_values);
@@ -135,7 +142,7 @@ function StationPage() {
             </div>
           </div>
           <TimeChart points={series} unit={info.unit} label={info.label} />
-          <Downloads station={station} hours={RANGES[range].hours} />
+          {viaLink ? null : <Downloads station={station} hours={RANGES[range].hours} />}
         </section>
       ) : null}
 
@@ -174,6 +181,7 @@ function StationPage() {
               onSave={(gatewayId) => act(() => editStation({ data: { id: station.id, gatewayId } }), gatewayId ? "Device ID saved" : "Device ID cleared")}
             />
           ) : null}
+          {canEdit && station.source !== "chords" ? <StationSharePanel station={station} /> : null}
           {station.source === "chords" ? (
             <p className="mt-4 rounded-xl bg-paper-deep p-3 text-sm text-muted">
               This is a private view of an instrument on another CHORDS portal. Its data belongs to the portal that publishes it, so it can't be shared or added to the NCAR network from here.
@@ -182,6 +190,9 @@ function StationPage() {
           <NcarPanel station={station} onChange={(on) => act(() => editStation({ data: { id: station.id, ncarNetwork: on } }), on ? "Joined the NCAR network" : "Left the NCAR network")} />
           )}
           {station.source === "device" ? <GdexPanel stationId={station.id} /> : null}
+          {canEdit && station.source === "device" ? (
+            <SharingRecord key={`${station.ncar_network}-${station.gdex_consent}-${station.gdex_consent_at}-${station.ncar_joined_at}`} stationId={station.id} />
+          ) : null}
           {station.source === "device" ? <ParamsEditor station={station} onSaved={() => void view.reload()} /> : null}
           <div className="mt-4 flex flex-wrap gap-2">
             {station.source !== "chords" || station.is_public ? (
@@ -366,6 +377,63 @@ function LocationEditor({ station, onSaved }: { station: StationData; onSaved: (
 }
 
 /** Opting a station into the NCAR research network. It is explicit, reversible and needs a location. */
+/** The owner's view-only link for this station: make it, copy it or scan its QR code, replace it, and turn it off when they want. */
+function StationSharePanel({ station }: { station: StationData }) {
+  const sharing = useAsync(() => getStationSharing({ data: { id: station.id } }), [station.id]);
+  const [busy, setBusy] = useState(false);
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const state = sharing.data;
+  const link = state?.token ? `${origin}/stations/${station.slug}?share=${state.token}` : "";
+
+  async function change(enabled: boolean, renew = false) {
+    try {
+      await setStationSharing({ data: { id: station.id, enabled, renew } });
+      toast.success(enabled ? (renew ? "New link made. The old one no longer works." : "View-only link is on") : "The link is turned off");
+      await sharing.reload();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not change sharing");
+    }
+  }
+
+  return (
+    <section className="mt-4 rounded-xl border border-line bg-paper-deep p-4" aria-labelledby="station-share-title">
+      <h3 id="station-share-title" className="font-display text-lg">
+        Share a view-only link
+      </h3>
+      <p className="mt-1 text-sm text-muted">
+        Give anyone a link, or a QR code, to see this station and its readings without signing in, for as long as you want. They cannot change
+        anything. Turn it off whenever you like and the link stops working at once. This does not make the station public or put it on the NCAR network.
+      </p>
+      <div className="mt-3">
+        {!state ? (
+          <p className="text-sm text-muted">Loading…</p>
+        ) : state.token ? (
+          <LinkShare
+            link={link}
+            name={station.name}
+            subject="station"
+            enabled={state.enabled}
+            onToggle={(next) => change(next)}
+            onRenew={() => change(true, true)}
+          />
+        ) : (
+          <button
+            className={btnGhost}
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              await change(true);
+              setBusy(false);
+            }}
+          >
+            Create a view-only link
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function NcarPanel({ station, onChange }: { station: StationData; onChange: (on: boolean) => void }) {
   const placed = station.latitude != null && station.longitude != null;
   return (
@@ -404,8 +472,11 @@ function GatewayPanel({ station, onSave }: { station: StationData; onSave: (gate
   const input = "min-h-10 w-full rounded-lg border border-line bg-paper px-3 text-sm";
   const [value, setValue] = useState(station.gateway_id ?? "");
   return (
-    <details className="mt-4 rounded-xl border border-line bg-paper-deep p-4">
-      <summary className="cursor-pointer font-display text-lg">Advanced: MQTT device ID</summary>
+    <details className="group mt-3 rounded-lg border border-line bg-paper-deep px-3 py-2">
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink">
+        <span aria-hidden="true" className="text-xs transition-transform duration-200 group-open:rotate-90">▶</span>
+        Advanced: MQTT device ID
+      </summary>
       <p className="mt-2 text-sm text-muted">
         For stations that publish over MQTT instead of uploading with a key. An Atom Lite: enter its device ID (the ID you gave
         the flasher, like <code>m5atom/esp32/aabbffee</code>). A radio station heard by a Raspberry Pi gateway: enter the station

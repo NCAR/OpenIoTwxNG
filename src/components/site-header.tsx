@@ -5,6 +5,7 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { buildPlan, configureHref } from "@/lib/wizard/plan";
 import { useDraft } from "@/lib/wizard/store";
 import { cn } from "@/lib/utils";
+import { ThemeSwitchRow, ThemeToggle } from "@/components/theme-toggle";
 
 const LINKS = [
   { to: "/wizard", label: "Wizard" },
@@ -174,6 +175,8 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-white/10 bg-navy/95 text-white backdrop-blur">
       <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4">
+        <div className="group/logo relative flex shrink-0 items-center">
+        <ThemeToggle />
         <Link
           to="/"
           aria-label="OpenIoTwx home"
@@ -197,6 +200,7 @@ export function SiteHeader() {
           </span>
           <Wordmark phrase={logoHover ? PHRASES[phraseNo % PHRASES.length] : null} />
         </Link>
+        </div>
 
         <nav aria-label="Primary" className="hidden min-w-0 flex-1 items-center justify-end gap-1 lg:flex">
           {LINKS.map((item) => {
@@ -253,6 +257,7 @@ export function SiteHeader() {
               Flash
             </a>
             <div className="mt-2 grid gap-0.5 border-t border-white/10 pt-2">
+              <ThemeSwitchRow />
               <AccountNav path={path} stacked />
             </div>
           </div>

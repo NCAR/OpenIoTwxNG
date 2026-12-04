@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>IoTwx Mesonet | Station Setup</title>
   <script>
+    // The same light or dark as the rest of the site (the toggle by the logo saves it as iotwx_theme in this browser).
     (function() {
-      if (true) { // light only, like the rest of the site (its header has no theme toggle)
-        document.documentElement.setAttribute('data-theme', 'light');
-      }
+      var dark = false;
+      try { dark = localStorage.getItem('iotwx_theme') === 'dark'; } catch (e) {}
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     })();
   </script>
   <style>
@@ -156,6 +157,8 @@
     #esp32Dropzone .dropzone-text { color: #3b4658; }
     #esp32Dropzone .dropzone-filename { color: #0a6b46; }
     #esp32Dropzone .dropzone-error { color: #b42318; }
+    /* A secret drawn as dots by the page itself, not a password box: browsers only offer to save a password for a real password box. */
+    input.masked { -webkit-text-security: disc; }
     .key-row { display: flex; gap: 8px; align-items: stretch; }
     .key-row .pwd-wrap { flex: 1 1 auto; min-width: 0; }
     .key-row input { padding-right: 44px; }
@@ -178,6 +181,9 @@
     .dd-opt[aria-selected="true"]::after { content: "✓"; color: var(--accent); }
     .station-status { font-size: 13px; margin-top: 12px; color: var(--muted); }
     #stationGo { margin-top: 18px; }
+    #stationNameRow { margin-top: 16px; }
+    .loc-map { height: 280px; margin: 0 0 6px; border: 1px solid var(--border); border-radius: var(--radius); position: relative; z-index: 0; overflow: hidden; }
+    .loc-map-hint { font-size: 11px; color: var(--muted); margin: 0 0 14px; }
     .station-status.ok { color: var(--accent2); }
     .station-status.bad { color: var(--danger); }
     .dropzone.dragover { border-color: var(--accent); background: rgba(88,166,255,0.06); }
@@ -248,6 +254,8 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3" />
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3" />
+  <link rel="stylesheet" href="js/leaflet/leaflet.css" />
+  <script src="js/leaflet/leaflet.js"></script>
   <link rel="stylesheet" href="theme.css" />
   <script src="dialog.js"></script>
   <script src="header.js" defer></script>
@@ -271,7 +279,6 @@
       <a href="/flash-wizard/index.html" aria-current="page" class="active">Flash</a>
       <span class="nav-sep" aria-hidden="true"></span>
       <span id="acct" style="display:contents"></span>
-      <button class="theme-toggle" id="themeToggle" aria-label="Toggle light/dark mode" type="button" hidden>🌙</button>
     </nav>
     <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="siteNav">
       <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="bars" d="M3 6H19M3 11H19M3 16H19"/><path class="cross" d="M4 4L18 18M18 4L4 18" style="display:none"/></svg>
@@ -401,6 +408,8 @@
             <button type="button" class="btn-small" id="rp_lookupBtn" title="Look up the elevation at these coordinates">Look up elevation</button>
           </div>
           <div class="loc-note" id="rp_note" role="status" aria-live="polite"></div>
+          <div class="loc-map" id="rp_map" role="application" aria-label="Map. Click to drop the pin where the station is; drag the pin to adjust."></div>
+          <p class="loc-map-hint">Search above, or click the map to drop the pin. Drag the pin to adjust it.</p>
           <div class="field-row-3">
             <div class="field">
               <label>Latitude</label>
@@ -472,7 +481,7 @@
         <div class="section-header">
           <span class="section-icon">📍</span>
           <span class="section-title">Station Location</span>
-          <span class="section-desc">Optional. Not part of the firmware, it pre-fills the next step</span>
+          <span class="section-desc">Optional. Not part of the firmware. It is saved with the station</span>
         </div>
         <div class="section-body">
           <div class="loc-tools">
@@ -485,6 +494,8 @@
             <button type="button" class="btn-small" id="esp_lookupBtn" title="Look up the elevation at these coordinates">Look up elevation</button>
           </div>
           <div class="loc-note" id="esp_note" role="status" aria-live="polite"></div>
+          <div class="loc-map" id="esp_map" role="application" aria-label="Map. Click to drop the pin where the station is; drag the pin to adjust."></div>
+          <p class="loc-map-hint">Search above, or click the map to drop the pin. Drag the pin to adjust it.</p>
           <div class="field-row-3">
             <div class="field">
               <label>Latitude</label>
@@ -728,16 +739,116 @@
   wireAdvToggle('rp2040AdvToggle', 'rp2040AdvArrow', 'rp2040AdvSection');
   wireAdvToggle('espAdvToggle', 'espAdvArrow', 'espAdvSection');
 
+  // ── Secrets here are for a board (Wi-Fi, broker, station key), not a login. Keep the browser from offering to save them. ──
+  // Browsers offer to save the value of any real password box. So where the browser can draw dots itself (-webkit-text-security: Chrome,
+  // Edge, Safari) the box is a plain text box drawn as dots; elsewhere it stays a password box with the "new password" hints.
+  const CAN_MASK = Boolean(window.CSS && CSS.supports && CSS.supports('-webkit-text-security', 'disc'));
+  const isMasked = (el) => el.dataset.masked === 'true';
+  function setMasked(el, on) {
+    el.dataset.masked = String(on);
+    if (CAN_MASK) el.classList.toggle('masked', on);
+    else el.type = on ? 'password' : 'text';
+  }
+  function secret(el) {
+    el.setAttribute('autocomplete', CAN_MASK ? 'off' : 'new-password');
+    el.setAttribute('autocapitalize', 'off');
+    el.setAttribute('autocorrect', 'off');
+    el.spellcheck = false;
+    for (const hint of ['data-1p-ignore', 'data-lpignore', 'data-bwignore', 'data-form-type']) el.setAttribute(hint, hint === 'data-form-type' ? 'other' : 'true');
+    if (CAN_MASK) el.type = 'text';
+    setMasked(el, true);
+  }
+  ['esp_wifi_pwd', 'esp_mq_pwd', 'esp_up_key'].forEach((id) => secret(document.getElementById(id)));
+  const form0 = document.getElementById('configForm');
+  if (form0) form0.setAttribute('autocomplete', 'off');
+
   // ── ESP32 password show/hide ──
   const espPwdInput = document.getElementById('esp_wifi_pwd');
   const espPwdToggle = document.getElementById('esp_pwdToggle');
   espPwdToggle.addEventListener('click', () => {
-    const show = espPwdInput.type === 'password';
-    espPwdInput.type = show ? 'text' : 'password';
+    const show = isMasked(espPwdInput);
+    setMasked(espPwdInput, !show);
     espPwdToggle.textContent = show ? 'hide' : 'show';
   });
 
   // ── Place tools: search, this device's position, and an elevation lookup (both boards) ──
+  // ── A dropdown of place suggestions under a text box, as you type ──
+  // The free Open-Meteo place service answers as-you-type requests (the address service behind the Search button does not allow them), and it
+  // also knows each place's elevation. opts.onPick(hit) gets the chosen place; opts.onEnter() runs when Enter is pressed with nothing chosen.
+  function placeLabelOf(h) { return [h.name, h.admin1, h.country].filter(Boolean).join(', '); }
+  function attachSuggest(input, opts) {
+    const list = document.createElement('ul');
+    list.className = 'dd-list';
+    list.setAttribute('role', 'listbox');
+    list.hidden = true;
+    input.parentNode.style.position = 'relative';
+    input.parentNode.appendChild(list);
+    input.setAttribute('autocomplete', 'off');
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-expanded', 'false');
+    let hits = [], active = -1, timer = null, seq = 0, ctl = null;
+    const hide = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); active = -1; };
+    const paint = () => {
+      [...list.children].forEach((li, i) => li.classList.toggle('active', i === active));
+      const li = list.children[active];
+      if (li && li.scrollIntoView) li.scrollIntoView({ block: 'nearest' });
+    };
+    function choose(h) { hide(); opts.onPick(h); }
+    function show(found) {
+      hits = found;
+      list.innerHTML = '';
+      found.forEach((h, i) => {
+        const li = document.createElement('li');
+        li.className = 'dd-opt';
+        li.setAttribute('role', 'option');
+        const main = document.createElement('span');
+        main.textContent = placeLabelOf(h);
+        const sub = document.createElement('span');
+        sub.style.cssText = 'font-size:11px;color:var(--muted);flex:none;';
+        sub.textContent = h.postcodes && h.postcodes.length ? h.postcodes[0] : '';
+        li.append(main, sub);
+        li.addEventListener('mousedown', (e) => { e.preventDefault(); choose(h); });
+        li.addEventListener('mousemove', () => { active = i; paint(); });
+        list.appendChild(li);
+      });
+      list.hidden = !found.length;
+      input.setAttribute('aria-expanded', String(Boolean(found.length)));
+      active = -1;
+    }
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      const q = input.value.trim();
+      if (q.length < 2 || /^[\s\d.,+-]+$/.test(q)) { hide(); return; }   // too short, or coordinates: nothing to suggest
+      timer = setTimeout(async () => {
+        const mine = ++seq;
+        if (ctl) ctl.abort();
+        ctl = new AbortController();
+        try {
+          const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name=' + encodeURIComponent(q), { signal: ctl.signal });
+          const data = await r.json();
+          if (mine !== seq) return;   // a newer search is already under way
+          show((data.results || []).filter((h) => Number.isFinite(Number(h.latitude)) && Number.isFinite(Number(h.longitude))));
+        } catch (e) { if (e.name !== 'AbortError') hide(); }
+      }, 300);
+    });
+    input.addEventListener('keydown', (e) => {
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && hits.length) {
+        e.preventDefault();
+        if (list.hidden) list.hidden = false;
+        active = (active + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length;
+        paint();
+      } else if (e.key === 'Escape' && !list.hidden) {
+        e.preventDefault();
+        hide();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!list.hidden && active >= 0 && hits[active]) choose(hits[active]);
+        else { hide(); if (opts.onEnter) opts.onEnter(); }
+      }
+    });
+    input.addEventListener('blur', () => setTimeout(hide, 120));
+  }
+
   function wireLocationTools(p) {
     const el = (id) => document.getElementById(id);
     const note = el(p.note);
@@ -767,95 +878,60 @@
         const lat = Number(hit.lat), lon = Number(hit.lon);
         el(p.lat).value = lat.toFixed(5);
         el(p.lon).value = lon.toFixed(5);
+        syncMarker(true);
         say('Found ' + hit.display_name.split(',').slice(0, 3).join(',').trim() + '. ' + await elevationFor(lat, lon));
       } catch (e) {
         say('The place search did not answer. Type the numbers instead.', true);
       } finally { busy(false); }
     });
-    // ── Suggestions while typing: a dropdown of places (towns, postal codes). Street addresses still use the Search button. ──
-    // The free Open-Meteo place service answers as-you-type requests (the address service behind the button does not allow them),
-    // and it also knows each place's elevation.
-    const input = el(p.query);
-    const list = document.createElement('ul');
-    list.className = 'dd-list';
-    list.setAttribute('role', 'listbox');
-    list.hidden = true;
-    input.parentNode.style.position = 'relative';
-    input.parentNode.appendChild(list);
-    input.setAttribute('autocomplete', 'off');
-    input.setAttribute('role', 'combobox');
-    input.setAttribute('aria-expanded', 'false');
-    let hits = [], active = -1, timer = null, seq = 0, ctl = null;
-    const hide = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); active = -1; };
-    const paint = () => {
-      [...list.children].forEach((li, i) => li.classList.toggle('active', i === active));
-      const li = list.children[active];
-      if (li && li.scrollIntoView) li.scrollIntoView({ block: 'nearest' });
+    // ── The map: click to drop the pin, drag it to adjust. It follows the numbers, the search and the suggestions ──
+    const mapEl = p.map ? el(p.map) : null;
+    let map = null, marker = null;
+    const validPoint = () => {
+      const la = Number(el(p.lat).value), lo = Number(el(p.lon).value);
+      return el(p.lat).value !== '' && el(p.lon).value !== '' && Number.isFinite(la) && Number.isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 ? [la, lo] : null;
     };
-    const labelOf = (h) => [h.name, h.admin1, h.country].filter(Boolean).join(', ');
-    function pickHit(h) {
-      const lat = Number(h.latitude), lon = Number(h.longitude);
+    function syncMarker(pan) {
+      if (!map) return;
+      const pt = validPoint();
+      if (!pt) { if (marker) { map.removeLayer(marker); marker = null; } return; }
+      if (!marker) {
+        marker = L.marker(pt, { draggable: true }).addTo(map);
+        marker.on('dragend', () => { const ll = marker.getLatLng(); pinned(ll.lat, ll.lng); });
+      } else marker.setLatLng(pt);
+      if (pan) map.setView(pt, Math.max(map.getZoom(), 11));
+    }
+    async function pinned(lat, lon) {
       el(p.lat).value = lat.toFixed(5);
       el(p.lon).value = lon.toFixed(5);
-      const hasElev = Number.isFinite(Number(h.elevation));
-      if (hasElev) el(p.alt).value = Math.round(Number(h.elevation));
-      input.value = labelOf(h);
-      hide();
-      say('Chose ' + labelOf(h) + (hasElev ? '. Elevation ' + Math.round(Number(h.elevation)) + ' m.' : '. Use "Look up elevation" for the height.'));
+      syncMarker(false);
+      say('Pinned at ' + lat.toFixed(4) + ', ' + lon.toFixed(4) + '. Looking up the elevation…');
+      say('Pinned at ' + lat.toFixed(4) + ', ' + lon.toFixed(4) + '. ' + await elevationFor(lat, lon));
     }
-    function show(found) {
-      hits = found;
-      list.innerHTML = '';
-      found.forEach((h, i) => {
-        const li = document.createElement('li');
-        li.className = 'dd-opt';
-        li.setAttribute('role', 'option');
-        const main = document.createElement('span');
-        main.textContent = labelOf(h);
-        const sub = document.createElement('span');
-        sub.style.cssText = 'font-size:11px;color:var(--muted);flex:none;';
-        sub.textContent = h.postcodes && h.postcodes.length ? h.postcodes[0] : '';
-        li.append(main, sub);
-        li.addEventListener('mousedown', (e) => { e.preventDefault(); pickHit(h); });
-        li.addEventListener('mousemove', () => { active = i; paint(); });
-        list.appendChild(li);
-      });
-      list.hidden = !found.length;
-      input.setAttribute('aria-expanded', String(Boolean(found.length)));
-      active = -1;
+    if (mapEl && window.L) {
+      L.Icon.Default.imagePath = 'js/leaflet/images/';
+      map = L.map(mapEl, { scrollWheelZoom: false }).setView([39.5, -98.35], 3);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }).addTo(map);
+      map.on('click', (e) => pinned(e.latlng.lat, e.latlng.lng));
+      if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize()).observe(mapEl);
+      [p.lat, p.lon].forEach((id) => el(id).addEventListener('change', () => syncMarker(true)));
+      syncMarker(true);
+      window.__mapSyncs = (window.__mapSyncs || []).concat(() => syncMarker(true));
     }
-    input.addEventListener('input', () => {
-      clearTimeout(timer);
-      const q = input.value.trim();
-      if (q.length < 2) { hide(); return; }
-      timer = setTimeout(async () => {
-        const mine = ++seq;
-        if (ctl) ctl.abort();
-        ctl = new AbortController();
-        try {
-          const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name=' + encodeURIComponent(q), { signal: ctl.signal });
-          const data = await r.json();
-          if (mine !== seq) return;   // a newer search is already under way
-          show((data.results || []).filter((h) => Number.isFinite(Number(h.latitude)) && Number.isFinite(Number(h.longitude))));
-        } catch (e) { if (e.name !== 'AbortError') hide(); }
-      }, 300);
+
+    // Suggestions while typing, under the box (towns and postal codes; a street address still uses the Search button).
+    attachSuggest(el(p.query), {
+      onPick: function (h) {
+        el(p.lat).value = Number(h.latitude).toFixed(5);
+        el(p.lon).value = Number(h.longitude).toFixed(5);
+        const hasElev = Number.isFinite(Number(h.elevation));
+        if (hasElev) el(p.alt).value = Math.round(Number(h.elevation));
+        el(p.query).value = placeLabelOf(h);
+        syncMarker(true);
+        say('Chose ' + placeLabelOf(h) + (hasElev ? '. Elevation ' + Math.round(Number(h.elevation)) + ' m.' : '. Use "Look up elevation" for the height.'));
+      },
+      onEnter: function () { el(p.search).click(); },
     });
-    input.addEventListener('keydown', (e) => {
-      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && hits.length) {
-        e.preventDefault();
-        if (list.hidden) list.hidden = false;
-        active = (active + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length;
-        paint();
-      } else if (e.key === 'Escape' && !list.hidden) {
-        e.preventDefault();
-        hide();
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        if (!list.hidden && active >= 0 && hits[active]) pickHit(hits[active]);
-        else { hide(); el(p.search).click(); }
-      }
-    });
-    input.addEventListener('blur', () => setTimeout(hide, 120));
 
     el(p.device).addEventListener('click', () => {
       if (!navigator.geolocation) return say('This browser cannot share its location. Search for a place or type the numbers.', true);
@@ -865,6 +941,7 @@
         const lat = Number(pos.coords.latitude.toFixed(5)), lon = Number(pos.coords.longitude.toFixed(5));
         el(p.lat).value = lat;
         el(p.lon).value = lon;
+        syncMarker(true);
         const alt = pos.coords.altitude;
         if (alt !== null && Number.isFinite(alt)) { el(p.alt).value = Math.round(alt); say("Got this device's position and altitude (" + Math.round(alt) + ' m).'); }
         else say("Got this device's position. " + await elevationFor(lat, lon));
@@ -890,8 +967,8 @@
       busy(false);
     });
   }
-  wireLocationTools({ query: 'rp_search', search: 'rp_searchBtn', device: 'rp_deviceBtn', lookup: 'rp_lookupBtn', note: 'rp_note', lat: 'latitude', lon: 'longitude', alt: 'altitude' });
-  wireLocationTools({ query: 'esp_search', search: 'esp_searchBtn', device: 'esp_deviceBtn', lookup: 'esp_lookupBtn', note: 'esp_note', lat: 'esp_latitude', lon: 'esp_longitude', alt: 'esp_altitude' });
+  wireLocationTools({ query: 'rp_search', search: 'rp_searchBtn', device: 'rp_deviceBtn', lookup: 'rp_lookupBtn', note: 'rp_note', map: 'rp_map', lat: 'latitude', lon: 'longitude', alt: 'altitude' });
+  wireLocationTools({ query: 'esp_search', search: 'esp_searchBtn', device: 'esp_deviceBtn', lookup: 'esp_lookupBtn', note: 'esp_note', map: 'esp_map', lat: 'esp_latitude', lon: 'esp_longitude', alt: 'esp_altitude' });
 
   // ── Pre-fill from sessionStorage if returning ──
   const saved = JSON.parse(sessionStorage.getItem('iotwx_setup') || '{}');
@@ -912,16 +989,21 @@
     if (ra.pong_timeout)    document.getElementById('pong_timeout').value    = ra.pong_timeout;
     if (ra.connect_timeout) document.getElementById('connect_timeout').value = ra.connect_timeout;
   }
+  {
+    const plan0 = readPlan();
+    if (plan0.place && !saved.location) {
+      for (const [q, la, lo] of [['esp_search', 'esp_latitude', 'esp_longitude'], ['rp_search', 'latitude', 'longitude']]) {
+        const qi = document.getElementById(q), lai = document.getElementById(la), loi = document.getElementById(lo);
+        if (qi && lai && loi && !lai.value) { qi.value = plan0.place.label; lai.value = plan0.place.lat.toFixed(5); loi.value = plan0.place.lon.toFixed(5); }
+      }
+    }
+  }
+  if (window.__mapSyncs) window.__mapSyncs.forEach((f) => f());
   if (saved.device === 'esp32' && saved.location) {
     const loc = saved.location;
     if (loc.latitude !== undefined && loc.latitude !== null) document.getElementById('esp_latitude').value = loc.latitude;
     if (loc.longitude !== undefined && loc.longitude !== null) document.getElementById('esp_longitude').value = loc.longitude;
     if (loc.elevation !== undefined && loc.elevation !== null) document.getElementById('esp_altitude').value = loc.elevation;
-  }
-  // Set up from a registered station: it already has its name and place, so there is no location to enter here.
-  if (saved.device === 'esp32' && saved.station) {
-    const loc = document.getElementById('espLocSection');
-    if (loc) loc.style.display = 'none';
   }
   if (saved.device === 'esp32' && saved.config) {
     const c = saved.config;
@@ -966,8 +1048,8 @@
     const eye = document.getElementById('esp_keyEye');
     const copy = document.getElementById('esp_keyCopy');
     eye.addEventListener('click', () => {
-      const show = input.type === 'password';
-      input.type = show ? 'text' : 'password';
+      const show = isMasked(input);
+      setMasked(input, !show);
       eye.setAttribute('aria-pressed', String(show));
       eye.setAttribute('aria-label', show ? 'Hide the station key' : 'Show the station key');
     });
@@ -977,12 +1059,26 @@
         await navigator.clipboard.writeText(input.value);
         copy.textContent = 'Copied';
       } catch {
-        input.type = 'text'; input.select();
+        setMasked(input, false); input.select();
         copy.textContent = 'Press Ctrl+C';
       }
       setTimeout(() => { copy.textContent = 'Copy'; }, 1800);
     });
   })();
+
+  // What the person already wrote in the plan (kept by the site in this browser): the place's name and where it is.
+  function readPlan() {
+    const out = { name: '', place: null };
+    try {
+      const draft = JSON.parse(localStorage.getItem('openiotwx-draft-v3') || 'null');
+      if (draft && typeof draft.siteName === 'string') out.name = draft.siteName.trim();
+      const loc = draft && draft.answers && draft.answers.location;
+      if (loc && Number.isFinite(Number(loc.lat)) && Number.isFinite(Number(loc.lon)) && loc.lat !== null && loc.lon !== null) {
+        out.place = { lat: Number(loc.lat), lon: Number(loc.lon), label: typeof loc.label === 'string' ? loc.label : '' };
+      }
+    } catch (e) { /* no plan yet */ }
+    return out;
+  }
 
   // ── Your station: register it (or pick one), make its key, and feed the form below ──
   (async function () {
@@ -1068,17 +1164,38 @@
     const wanted = new URLSearchParams(window.location.search).get('station') || saved.station || '';
     fillPick(wanted);
 
-    // The plan's site name is a good first name for the station.
-    try {
-      const draft = JSON.parse(localStorage.getItem('openiotwx-draft-v3') || 'null');
-      const planName = draft && draft.state && typeof draft.state.siteName === 'string' ? draft.state.siteName.trim() : '';
-      if (planName) nameIn.value = planName.slice(0, 80);
-    } catch { /* no plan: the name is typed */ }
+    // The plan's place name and place, if it has them, are the first answers here. They can be changed.
+    const plan = readPlan();
+    if (plan.name) nameIn.value = plan.name.slice(0, 80);
+    // The place is the one in the Station Location section below (the plan's place is already in it); what is there when Continue is pressed
+    // goes with the station. Changing it afterwards updates the station when the Wi-Fi step is submitted.
+    const placeNow = () => {
+      const la = $('esp_latitude').value, lo = $('esp_longitude').value, al = $('esp_altitude').value;
+      if (la === '' || lo === '' || !Number.isFinite(Number(la)) || !Number.isFinite(Number(lo)) || Math.abs(Number(la)) > 90 || Math.abs(Number(lo)) > 180) return null;
+      return { lat: Number(la), lon: Number(lo), elev: al !== '' && Number.isFinite(Number(al)) ? Number(al) : null };
+    };
+    let sentPlace = null;
+    async function elevationOf(lat, lon) {
+      try {
+        const r = await fetch('https://api.open-meteo.com/v1/elevation?latitude=' + lat.toFixed(5) + '&longitude=' + lon.toFixed(5));
+        const metres = Math.round(Number((await r.json()).elevation[0]));
+        return Number.isFinite(metres) ? metres : null;
+      } catch (e) { return null; }
+    }
 
     if (saved.station && saved.config && saved.config.up_key) {
       say('✓ ' + saved.station + ' is ready. Its key is filled in under Advanced. Enter the Wi-Fi below.', 'ok');
       go.textContent = 'Make a new key';
     }
+
+    // Changed the place after the station was registered? Send it when the Wi-Fi step is submitted (it survives the page change).
+    $('configForm').addEventListener('submit', () => {
+      const where = placeNow();
+      if (!saved.station || !sentPlace || !where || (sentPlace.lat === where.lat && sentPlace.lon === where.lon)) return;
+      try {
+        fetch(API, { method: 'PATCH', credentials: 'same-origin', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug: saved.station, latitude: where.lat, longitude: where.lon, ...(where.elev !== null ? { elevation: where.elev } : {}) }) });
+      } catch (e) { /* the station keeps the place it has */ }
+    }, true);
 
     go.addEventListener('click', async () => {
       const isNew = pick.value === NEW;
@@ -1087,6 +1204,15 @@
         const name = nameIn.value.trim();
         if (!name) { say('Give the station a name first.', 'bad'); nameIn.focus(); return; }
         body = { name };
+        const where = placeNow();
+        if (where) {
+          say('Getting the station ready…');
+          body.latitude = where.lat;
+          body.longitude = where.lon;
+          const elev = where.elev !== null ? where.elev : await elevationOf(where.lat, where.lon);
+          if (elev !== null) body.elevation = elev;
+          sentPlace = { lat: where.lat, lon: where.lon };
+        }
       } else {
         const st = list.find((x) => x.slug === pick.value);
         if (st && st.seen && !(await themedConfirm('This makes a new key for the station. A board flashed earlier stops uploading until it is flashed again.', { title: 'Flash a board with a new key?', ok: 'Continue' }))) return;
@@ -1582,26 +1708,7 @@
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
 
-  // ── Theme toggle ──
-  (function() {
-    const btn = document.getElementById('themeToggle');
-    const root = document.documentElement;
-    function updateIcon() {
-      btn.textContent = root.getAttribute('data-theme') === 'light' ? '🌙' : '☀️';
-    }
-    updateIcon();
-    btn.addEventListener('click', () => {
-      const isLight = root.getAttribute('data-theme') === 'light';
-      if (isLight) {
-        root.removeAttribute('data-theme');
-        localStorage.setItem('iotwx_theme', 'dark');
-      } else {
-        root.setAttribute('data-theme', 'light');
-        localStorage.setItem('iotwx_theme', 'light');
-      }
-      updateIcon();
-    });
-  })();
+  
 </script>
 
 <script>
