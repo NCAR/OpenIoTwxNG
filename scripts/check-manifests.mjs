@@ -112,7 +112,11 @@ for (const overlay of OVERLAYS) {
   const wave = (d) => Number((d?.match(/argocd.argoproj.io\/sync-wave: "?(-?\d+)"?/) ?? [])[1] ?? 0);
   if (migrate && /argocd.argoproj.io\/hook: Sync/.test(migrate)) {
     const dbs = docs.filter((d) => kindOf(d) === "StatefulSet" && /component: db/.test(d));
-    const secrets = docs.filter((d) => kindOf(d) === "ExternalSecret");
+    // The app's own passwords. The MQTT broker's Secret (openiotwx-mqtt) is deliberately LATE (after the app), so that a missing
+    // vault value can only leave the broker waiting, never hold up a release of the site: it is checked separately below.
+    const secrets = docs.filter((d) => kindOf(d) === "ExternalSecret" && nameOf(d) !== "openiotwx-mqtt");
+    const mqttSecret = docs.find((d) => kindOf(d) === "ExternalSecret" && nameOf(d) === "openiotwx-mqtt");
+    if (mqttSecret) ok(wave(mqttSecret) > wave(app ?? ""), `${label}: the MQTT broker's Secret comes after the app (a missing vault value cannot block a release)`);
     ok(dbs.length > 0 && dbs.every((d) => wave(d) < wave(migrate)), `${label}: the migration runs after the database is up`);
     ok(secrets.length > 0 && secrets.every((d) => wave(d) < wave(dbs[0])), `${label}: the passwords exist before the database starts`);
     ok(app && wave(app) > wave(migrate), `${label}: the app starts after the migration`);

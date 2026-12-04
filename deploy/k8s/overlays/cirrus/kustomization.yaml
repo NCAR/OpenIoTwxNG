@@ -15,6 +15,7 @@ components:
   - ../../components/postgres      # our own dedicated database, so we never touch the mesonet one
   - ../../components/externalsecret
   - ../../components/backup        # a nightly dump on its own volume, kept 14 days (a copy outside the cluster: npm run backup:pull)
+  - ../../components/mqtt          # the MQTT broker for stations (over secure websockets at /mqtt on this address) and its bridge: docs/MQTT.md
   # - ../../components/networkpolicy
 
 images:

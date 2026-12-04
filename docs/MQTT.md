@@ -67,15 +67,25 @@ upgrade through the ingress is the one part that cannot be tested on a laptop).
 
 ## Firmware
 
-The firmware libraries need small changes before a device can use this door. Today they connect to a TCP broker with an
-empty login, and every Atom Lite uses the client name `esp32` (two on one broker would knock each other off):
+The firmware lives in two other repositories and needed changes before a device could use this door (they connected to a TCP
+broker with an empty login, and every Atom Lite used the client name `esp32`, so two on one broker knocked each other off).
+Both changes are optional settings: with none set, a device behaves exactly as before.
 
-- **Pi:** `pi_lora.py` uses the Python MQTT library, which supports websockets directly: `mqtt.Client(transport="websockets")`,
-  `ws_set_options(path="/mqtt")`, `tls_set()`, `username_pw_set(...)` and port 443 in `pi_config.json`.
-- **Atom Lite:** the library `IoTwx.cpp` uses `arduino-mqtt`, which has no websocket transport. The ESP32 system software
-  includes an MQTT client (`esp_mqtt_client`) that does support `wss://`; moving the library to it is the larger change.
-  Alternatively the board can upload over plain HTTPS with its station key (the sketch already includes the HTTPS client), which
-  needs no broker at all.
+- **Pi (`pi_lora.py`, mesonet repository, `edge-servers/`)**: a new `mqtt_setup.py` reads `transport` (`websockets`), `ws_path`
+  (`/mqtt`), `tls`, `username`, `keepalive` from the `mqtt` section of `pi_config.json`; the password comes from the service's
+  environment (`IOTWX_MQTT_PASSWORD`, in `/etc/lora-gateway.env`), not from the file. Tested against a real broker with this
+  site's settings: the login works over websockets, a wrong or missing password is refused, and a topic outside the Pi's
+  permissions is never delivered. Settings for this site: `broker_ip openiotwx.k8s.ucar.edu`, `broker_port 443`,
+  `transport websockets`, `tls true`, `msg_topic_template sensors/{station_id}`.
+- **Atom Lite (`IoTwx.cpp`, `esp32-atomlite-arduino-iotwx`)**: the library uses `arduino-mqtt`, which has no websocket
+  transport, so the new path uses the MQTT client built into the ESP32 core (`esp_mqtt_client`, with `wss://` and the core's
+  certificate authorities). New optional settings: `iotwx_mq_ws` (`1`), `iotwx_mq_tls`, `iotwx_mq_path`, `iotwx_mq_user`,
+  `iotwx_mq_pwd` (never printed to the serial port); each board also gets a client name of its own. Wi-Fi only: Ethernet/PoE
+  stays on plain MQTT. **Written against the core's headers but not yet compiled or run on a board.** The flasher's web form
+  has no fields for these settings yet.
+
+The Atom Lite could instead upload over plain HTTPS with its station key (the sketch already includes the HTTPS client), which
+needs no broker at all.
 
 ## Testing
 
