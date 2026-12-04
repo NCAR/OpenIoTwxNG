@@ -88,7 +88,7 @@ export const editStation = createServerFn({ method: "POST" })
       gatewayId: z
         .string()
         .trim()
-        .regex(/^[A-Za-z0-9_.:-]{0,64}$/, "Letters, numbers and . _ : - only")
+        .regex(/^[A-Za-z0-9_.:/-]{0,64}$/, "Letters, numbers and . _ : / - only")
         .nullable()
         .optional(),
       latitude: z.number().min(-90).max(90).nullable().optional(),
