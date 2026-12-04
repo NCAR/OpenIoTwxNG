@@ -436,7 +436,7 @@
         <div class="config-dot"></div>
         <div class="config-info">
           <div class="config-name">${escapeHtml(config.id)}</div>
-          <div class="config-email">${escapeHtml(config.topic)} · broker ${escapeHtml(config.mq_ip)}:${escapeHtml(config.mq_port)}</div>
+          <div class="config-email">${escapeHtml(config.topic)} · broker ${config.mq_ws === '1' ? 'wss://' : ''}${escapeHtml(config.mq_ip)}:${escapeHtml(config.mq_port)}${config.mq_ws === '1' ? escapeHtml(config.mq_path ?? '/mqtt') : ''}${config.mq_user ? ' · login ' + escapeHtml(config.mq_user) : ''}</div>
         </div>
         <a href="index.html" class="config-edit">Edit →</a>
       </div>`;
@@ -808,6 +808,18 @@
         iotwx_sensor: 'grove/i2c',
         iotwx_local_config: '1',
       };
+
+      // Optional broker settings, added only when used (secure websocket, and/or a login), so the message for a plain
+      // broker is the same as it always was.
+      if (String(source.mq_ws ?? '0') === '1') {
+        document.iotwx_mq_ws = '1';
+        document.iotwx_mq_tls = String(source.mq_tls ?? '1');
+        document.iotwx_mq_path = String(source.mq_path ?? '/mqtt');
+      }
+      if (source.mq_user) {
+        document.iotwx_mq_user = String(source.mq_user);
+        document.iotwx_mq_pwd = String(source.mq_pwd ?? '');
+      }
 
       const command = `IOTWX_CONFIG ${JSON.stringify(document)}\n`;
       if (new TextEncoder().encode(command).byteLength > 2048) {

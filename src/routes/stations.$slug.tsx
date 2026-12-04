@@ -170,7 +170,7 @@ function StationPage() {
           {station.source === "device" ? (
             <GatewayPanel
               station={station}
-              onSave={(gatewayId) => act(() => editStation({ data: { id: station.id, gatewayId } }), gatewayId ? "Gateway id saved" : "Gateway id cleared")}
+              onSave={(gatewayId) => act(() => editStation({ data: { id: station.id, gatewayId } }), gatewayId ? "Device ID saved" : "Device ID cleared")}
             />
           ) : null}
           {station.source === "chords" ? (
@@ -376,24 +376,25 @@ function NcarPanel({ station, onChange }: { station: StationData; onChange: (on:
   );
 }
 
-/** Links a Raspberry Pi gateway to this station, so the MQTT bridge can file its messages here. */
+/** Links an MQTT device (an Atom Lite, or a Raspberry Pi gateway's station id) to this station, so the MQTT bridge can file its messages here. */
 function GatewayPanel({ station, onSave }: { station: StationData; onSave: (gatewayId: string | null) => void }) {
   const input = "min-h-10 w-full rounded-lg border border-line bg-paper px-3 text-sm";
   const [value, setValue] = useState(station.gateway_id ?? "");
   return (
     <section className="mt-4 rounded-xl border border-line bg-paper-deep p-4">
-      <h3 className="font-display text-lg">Raspberry Pi gateway</h3>
+      <h3 className="font-display text-lg">MQTT device ID</h3>
       <p className="mt-1 text-sm text-muted">
-        Stations that talk over radio reach us through a gateway. Enter the station id the gateway reports (the part after{" "}
-        <code>sensors/</code> on the MQTT topic) and its readings will land here.
+        For stations that publish over MQTT instead of uploading with a key. An Atom Lite: enter its device ID (the ID you gave
+        the flasher, like <code>m5atom/esp32/aabbffee</code>). A radio station heard by a Raspberry Pi gateway: enter the station
+        id the gateway reports (the part after <code>sensors/</code> on the MQTT topic). Its readings will land here.
       </p>
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <label className="grid min-w-0 flex-1 basis-56 gap-1 text-sm">
-          Gateway station id
-          <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="ABCD-1234" className={input} />
+          Device ID
+          <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="m5atom/esp32/aabbffee" className={input} />
         </label>
         <button className={btnGhost} onClick={() => onSave(value.trim() || null)}>
-          Save gateway id
+          Save device ID
         </button>
       </div>
     </section>

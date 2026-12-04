@@ -30,7 +30,7 @@ Every station is private to its owner until they choose otherwise:
 
 1. Flash and set up the gateway from the Raspberry Pi page. Set its broker to this site's MQTT broker
    (`docker compose --profile mqtt up -d`, see `deploy/mosquitto/README.md`).
-2. On the station's page, enter the station id the gateway reports under "Raspberry Pi gateway".
+2. On the station's page, enter the station id the gateway reports under "MQTT device ID".
 3. The bridge files each message under that station. A station without a registered id is ignored (answered 404).
 
 Messages carry no API key, so the broker password is what keeps strangers out. Keep it to people you trust.

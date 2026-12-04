@@ -26,5 +26,5 @@ Stations connect as `stations` and publish JSON to `openiotwx/<anything>` (QoS 1
 
 A gateway running the NCAR `pi_lora.py` publishes each reading to `sensors/<station_id>` with no key. Point its
 `pi_config.json` at this broker (user `stations`) and, on the station's page in the app, enter the station id the
-gateway reports under "Raspberry Pi gateway". The bridge files the readings under that station. Anyone holding the
+gateway reports under "MQTT device ID". The bridge files the readings under that station. Anyone holding the
 `stations` password can publish for any registered gateway id, so keep that password to people you trust.

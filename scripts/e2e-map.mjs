@@ -161,9 +161,9 @@ try {
 
   // A Raspberry Pi gateway: no key on the wire, the station is found by the id its owner entered.
   const GW = `PI-${stamp}`;
-  await page.getByLabel("Gateway station id").fill(GW);
-  await page.getByRole("button", { name: "Save gateway id" }).click();
-  await page.getByText("Gateway id saved").waitFor({ timeout: 15000 });
+  await page.getByLabel("Device ID").fill(GW);
+  await page.getByRole("button", { name: "Save device ID" }).click();
+  await page.getByText("Device ID saved").waitFor({ timeout: 15000 });
   const bridge = process.env.INGEST_BRIDGE_TOKEN;
   if (bridge) {
     const bulk = await fetch(`${base}/api/ingest/bulk`, {

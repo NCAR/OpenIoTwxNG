@@ -70,7 +70,7 @@ export function flashPathFor(plan: DraftPlan): FlashPath | null {
         ? "The MQTT broker address and a topic for this station"
         : link === "lora"
           ? "The LoRa settings for your region and a topic for this station"
-          : "The Wi-Fi name and password, the MQTT broker address, and a topic",
+          : "The Wi-Fi name and password, the MQTT broker address (and its user name and password, for a broker on the internet), and a topic",
     ],
     steps: [
       {

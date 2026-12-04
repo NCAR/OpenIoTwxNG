@@ -41,7 +41,7 @@ station A can still send fake readings **for A** until the login is removed.
    line and ACL lines. The password goes on the device; the two lines are added to the vault entry `kv/openiotwx/cirrus`:
    `MQTT_PASSWD` (one `name:hash` per line) and `MQTT_ACL`. The broker reads them at start
    (`kubectl --context mlc1 -n openiotwx rollout restart deploy/openiotwx-mqtt` after a change).
-2. **Register the station on the site** and, on its page under "Raspberry Pi gateway", enter the **device id** (for the Atom
+2. **Register the station on the site** and, on its page under "MQTT device ID", enter the **device id** (for the Atom
    Lite, the `iotwx_id` in its settings, e.g. `m5atom/esp32/aabbffee`; for a Pi, the station id its radio stations report).
 3. **Set the device:** `wss://openiotwx.k8s.ucar.edu/mqtt` (host `openiotwx.k8s.ucar.edu`, port 443, path `/mqtt`), topic
    `sensors/atom-01`, and the login from step 1. (The firmware has to support this: see "Firmware" below.)
@@ -51,38 +51,46 @@ The Atom Lite sends one plain-text message per measurement (`device: …` / `sen
 measurement the last, so the metric becomes `bme680_temperature`, the same naming as a Pi gateway. A clock that was never set
 (a time before 2020) is ignored and the server stamps the reading itself.
 
-## Switching it on (not in the cirrus overlay yet)
+## Switching it on (done on CIRRUS on 2026-12-04)
 
-The component is built and tested but **not listed in `deploy/k8s/overlays/cirrus/kustomization.yaml`**. Nothing from the
-CIRRUS team is needed any more. To switch it on:
+The component is listed in `deploy/k8s/overlays/cirrus/kustomization.yaml`. Nothing from the CIRRUS team was needed. What it took:
 
-1. Put four values in the vault entry `kv/openiotwx/cirrus`: `MQTT_PASSWD`, `MQTT_ACL` and `MQTT_BRIDGE_PASSWORD` (made with
+1. Four values in the vault entry `kv/openiotwx/cirrus`: `MQTT_PASSWD`, `MQTT_ACL` and `MQTT_BRIDGE_PASSWORD` (made with
    `npm run mqtt:account -- bridge --bridge`; the bridge's own line goes into the two files like any other), and
    `INGEST_BRIDGE_TOKEN` (a long random string).
-2. Add `../../components/mqtt` to the overlay's `components`, and push.
+2. `../../components/mqtt` in the overlay's `components`, and a push.
+3. **A rolling restart of the site, once:** `kubectl --context mlc1 -n openiotwx rollout restart deploy/openiotwx`. The site reads
+   the bridge token when its pods start, and the broker's Secret is made after the site (see below), so the first pods start
+   without it. Until they are restarted the bridge's log says `app answered 403` and no reading gets through. (Later releases
+   need no restart: the Secret then already exists when the new pods start. It is needed again only if the token is changed.)
 
 Everything in the component is at sync-wave 20, after the app, so a missing vault value only leaves the broker waiting: a
-release of the app is never held up by it. Check it from outside with a station's login before trusting it (the websocket
-upgrade through the ingress is the one part that cannot be tested on a laptop).
+release of the app is never held up by it.
+
+Checked on the live site: `wss://openiotwx.k8s.ucar.edu/mqtt` presents the site's certificate, refuses a connection with no login
+or a wrong password, accepts a station's login, and a message to a topic outside that login's permission never reaches the
+bridge.
 
 ## Firmware
 
-The firmware lives in two other repositories and needed changes before a device could use this door (they connected to a TCP
-broker with an empty login, and every Atom Lite used the client name `esp32`, so two on one broker knocked each other off).
-Both changes are optional settings: with none set, a device behaves exactly as before.
+The firmware is in `firmware/` (see `firmware/README.md` for the folders, how each becomes the file the flasher ships, and how to
+build it). It needed changes before a device could use this door (it connected to a TCP broker with an empty login, and every Atom
+Lite used the client name `esp32`, so two on one broker knocked each other off). The changes are optional settings: with none set,
+a device behaves exactly as before.
 
-- **Pi (`pi_lora.py`, mesonet repository, `edge-servers/`)**: a new `mqtt_setup.py` reads `transport` (`websockets`), `ws_path`
+- **Pi (`firmware/pi-gateway/pi_lora.py`)**: a new `mqtt_setup.py` reads `transport` (`websockets`), `ws_path`
   (`/mqtt`), `tls`, `username`, `keepalive` from the `mqtt` section of `pi_config.json`; the password comes from the service's
   environment (`IOTWX_MQTT_PASSWORD`, in `/etc/lora-gateway.env`), not from the file. Tested against a real broker with this
   site's settings: the login works over websockets, a wrong or missing password is refused, and a topic outside the Pi's
   permissions is never delivered. Settings for this site: `broker_ip openiotwx.k8s.ucar.edu`, `broker_port 443`,
   `transport websockets`, `tls true`, `msg_topic_template sensors/{station_id}`.
-- **Atom Lite (`IoTwx.cpp`, `esp32-atomlite-arduino-iotwx`)**: the library uses `arduino-mqtt`, which has no websocket
+- **Atom Lite (`firmware/atomlite/`: the `-littlefs` sketch and the `IoTwx` library)**: the library uses `arduino-mqtt`, which has no websocket
   transport, so the new path uses the MQTT client built into the ESP32 core (`esp_mqtt_client`, with `wss://` and the core's
   certificate authorities). New optional settings: `iotwx_mq_ws` (`1`), `iotwx_mq_tls`, `iotwx_mq_path`, `iotwx_mq_user`,
   `iotwx_mq_pwd` (never printed to the serial port); each board also gets a client name of its own. Wi-Fi only: Ethernet/PoE
-  stays on plain MQTT. **Written against the core's headers but not yet compiled or run on a board.** The flasher's web form
-  has no fields for these settings yet.
+  stays on plain MQTT. **Written against the core's headers but not yet compiled or run on a board**, so the firmware the flasher
+  serves today does not have it yet. The flasher's form (connection type, web path, broker login) is done and tested
+  (`npm run e2e:flasher-broker`).
 
 The Atom Lite could instead upload over plain HTTPS with its station key (the sketch already includes the HTTPS client), which
 needs no broker at all.

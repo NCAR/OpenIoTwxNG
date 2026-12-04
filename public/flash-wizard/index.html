@@ -512,6 +512,29 @@
               <input type="number" id="esp_mq_port" value="1883" min="1" max="65535" />
             </div>
           </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Connection</label>
+              <select id="esp_mq_mode">
+                <option value="plain" selected>Plain MQTT (a broker on your own network)</option>
+                <option value="wss">Secure websocket, encrypted (a broker on the internet)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Web path (secure websocket)</label>
+              <input type="text" id="esp_mq_path" value="/mqtt" maxlength="63" />
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Broker user name (optional)</label>
+              <input type="text" id="esp_mq_user" maxlength="31" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>Broker password (optional)</label>
+              <input type="password" id="esp_mq_pwd" maxlength="63" autocomplete="new-password" />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -728,6 +751,7 @@
     const map = {
       esp_id: 'id', esp_topic: 'topic', esp_wifi_ssid: 'wifi_ssid', esp_wifi_pwd: 'wifi_pwd',
       esp_mq_ip: 'mq_ip', esp_mq_port: 'mq_port', esp_use_wifi: 'use_wifi',
+      esp_mq_path: 'mq_path', esp_mq_user: 'mq_user', esp_mq_pwd: 'mq_pwd',
       esp_publish_interval: 'publish_interval', esp_reset_interval: 'reset_interval',
       esp_timezone: 'timezone', esp_gpio_config: 'gpio_config',
       esp_max_frequency: 'max_frequency', esp_aspiration_time: 'aspiration_time',
@@ -738,6 +762,7 @@
         if (el) el.value = c[key];
       }
     }
+    if (c.mq_ws === '1') document.getElementById('esp_mq_mode').value = 'wss';
   }
 
   function validateConfigText(value, label, minBytes, maxBytes) {
@@ -910,6 +935,39 @@
           throw new Error('Enter a Wi-Fi SSID, or switch to Ethernet/PoE.');
         }
 
+        // Optional: a broker on the internet (MQTT over secure websockets) and its login.
+        const mq_mode = document.getElementById('esp_mq_mode').value;
+        if (mq_mode !== 'plain' && mq_mode !== 'wss') {
+          throw new Error('Choose how the board connects to the broker.');
+        }
+        const mq_path = validateConfigText(
+          document.getElementById('esp_mq_path').value.trim() || '/mqtt',
+          'Broker web path',
+          1,
+          63
+        );
+        if (!mq_path.startsWith('/')) {
+          throw new Error('The broker web path must start with "/".');
+        }
+        const mq_user = validateConfigText(
+          document.getElementById('esp_mq_user').value.trim(),
+          'Broker user name',
+          0,
+          31
+        );
+        const mq_pwd = validateConfigText(
+          document.getElementById('esp_mq_pwd').value,
+          'Broker password',
+          0,
+          63
+        );
+        if (mq_pwd && !mq_user) {
+          throw new Error('A broker password needs a broker user name.');
+        }
+        if (mq_mode === 'wss' && use_wifi !== '1') {
+          throw new Error('The secure websocket connection needs Wi-Fi. Use plain MQTT on Ethernet/PoE.');
+        }
+
         const gpio_config = document.getElementById('esp_gpio_config').value;
         if (gpio_config !== 'A' && gpio_config !== 'B') {
           throw new Error('GPIO configuration must be A or B.');
@@ -946,6 +1004,9 @@
           aspiration_time: String(readConfigNumber(
             'esp_aspiration_time', 'Aspiration spin-up time', 10, 0, 600
           )),
+          // Only present when used, so a plain broker gets exactly the message it always did.
+          ...(mq_mode === 'wss' ? { mq_ws: '1', mq_tls: '1', mq_path } : {}),
+          ...(mq_user ? { mq_user, mq_pwd } : {}),
         };
 
         const commandBytes = new TextEncoder().encode(
@@ -1076,6 +1137,9 @@
       esp_gpio_config:      'iotwx_gpio_config',
       esp_max_frequency:    'iotwx_max_frequency',
       esp_aspiration_time:  'iotwx_aspiration_spinup_time',
+      esp_mq_path:          'iotwx_mq_path',
+      esp_mq_user:          'iotwx_mq_user',
+      esp_mq_pwd:           'iotwx_mq_pwd',
     };
     for (const [elId, jsonKey] of Object.entries(map)) {
       if (json[jsonKey] !== undefined) {
@@ -1083,7 +1147,15 @@
         if (el) el.value = json[jsonKey];
       }
     }
+    document.getElementById('esp_mq_mode').value = json.iotwx_mq_ws === '1' ? 'wss' : 'plain';
   }
+
+  // A secure websocket goes through the web port (443); plain MQTT uses 1883. Only an untouched default is changed.
+  document.getElementById('esp_mq_mode').addEventListener('change', (e) => {
+    const port = document.getElementById('esp_mq_port');
+    if (e.target.value === 'wss' && port.value === '1883') port.value = '443';
+    if (e.target.value === 'plain' && port.value === '443') port.value = '1883';
+  });
 
   setupDropzone('rp2040Dropzone', 'rp2040FileInput', 'rp2040DropFilename', 'rp2040DropError', applyRp2040Config);
   setupDropzone('esp32Dropzone', 'esp32FileInput', 'esp32DropFilename', 'esp32DropError', applyEsp32Config);

@@ -17,6 +17,7 @@
     "lint": "eslint .",
     "e2e": "node scripts/e2e-platform.mjs && node scripts/e2e-admin.mjs",
     "e2e:email": "node scripts/e2e-email.mjs",
+    "e2e:flasher-broker": "node scripts/e2e-flasher-broker.mjs",
     "e2e:mqtt": "node scripts/e2e-mqtt.mjs",
     "mqtt:account": "node scripts/mqtt-account.mjs",
     "e2e:chords": "node scripts/e2e-chords.mjs",
