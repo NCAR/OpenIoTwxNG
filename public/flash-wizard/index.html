@@ -163,7 +163,21 @@
     .key-btn:hover { border-color: var(--accent); }
     .eye-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--muted); cursor: pointer; padding: 6px; display: inline-flex; }
     .eye-toggle:hover { color: var(--text); }
-    .station-status { font-size: 13px; margin-top: 10px; color: var(--muted); }
+    .dd { position: relative; }
+    .dd-btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; cursor: pointer;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-family: var(--font-sans); font-size: 14px; padding: 9px 12px; transition: border-color 0.15s; }
+    .dd-btn:hover, .dd-btn:focus-visible, .dd-btn[aria-expanded="true"] { border-color: var(--accent); outline: none; }
+    .dd-btn svg { flex: none; color: var(--muted); transition: transform 0.15s; }
+    .dd-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+    .dd-list { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; right: 0; margin: 0; padding: 6px; list-style: none; max-height: 260px; overflow-y: auto;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 28px rgba(7, 21, 48, 0.22); }
+    .dd-list[hidden] { display: none; }
+    .dd-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 6px; font-size: 14px; color: var(--text); cursor: pointer; }
+    .dd-opt:hover, .dd-opt.active { background: rgba(88, 166, 255, 0.14); }
+    .dd-opt[aria-selected="true"] { font-weight: 600; }
+    .dd-opt[aria-selected="true"]::after { content: "✓"; color: var(--accent); }
+    .station-status { font-size: 13px; margin-top: 12px; color: var(--muted); }
+    #stationGo { margin-top: 18px; }
     .station-status.ok { color: var(--accent2); }
     .station-status.bad { color: var(--danger); }
     .dropzone.dragover { border-color: var(--accent); background: rgba(88,166,255,0.06); }
@@ -293,8 +307,15 @@
       </div>
       <div id="stationForm" style="display:none;">
         <div class="field" id="stationPickRow" style="display:none;">
-          <label for="stationPick">Which station is this board for?</label>
-          <select id="stationPick"></select>
+          <label id="stationPickLabel">Which station is this board for?</label>
+          <div class="dd" id="stationDd">
+            <input type="hidden" id="stationPick" value="__new" />
+            <button type="button" class="dd-btn" id="stationPickBtn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="stationPickLabel stationPickText">
+              <span id="stationPickText">A new station</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <ul class="dd-list" id="stationPickList" role="listbox" aria-labelledby="stationPickLabel" hidden></ul>
+          </div>
         </div>
         <div class="field" id="stationNameRow">
           <label for="stationName">Station name</label>
@@ -751,9 +772,90 @@
         say('The place search did not answer. Type the numbers instead.', true);
       } finally { busy(false); }
     });
-    el(p.query).addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); el(p.search).click(); }
+    // ── Suggestions while typing: a dropdown of places (towns, postal codes). Street addresses still use the Search button. ──
+    // The free Open-Meteo place service answers as-you-type requests (the address service behind the button does not allow them),
+    // and it also knows each place's elevation.
+    const input = el(p.query);
+    const list = document.createElement('ul');
+    list.className = 'dd-list';
+    list.setAttribute('role', 'listbox');
+    list.hidden = true;
+    input.parentNode.style.position = 'relative';
+    input.parentNode.appendChild(list);
+    input.setAttribute('autocomplete', 'off');
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-expanded', 'false');
+    let hits = [], active = -1, timer = null, seq = 0, ctl = null;
+    const hide = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); active = -1; };
+    const paint = () => {
+      [...list.children].forEach((li, i) => li.classList.toggle('active', i === active));
+      const li = list.children[active];
+      if (li && li.scrollIntoView) li.scrollIntoView({ block: 'nearest' });
+    };
+    const labelOf = (h) => [h.name, h.admin1, h.country].filter(Boolean).join(', ');
+    function pickHit(h) {
+      const lat = Number(h.latitude), lon = Number(h.longitude);
+      el(p.lat).value = lat.toFixed(5);
+      el(p.lon).value = lon.toFixed(5);
+      const hasElev = Number.isFinite(Number(h.elevation));
+      if (hasElev) el(p.alt).value = Math.round(Number(h.elevation));
+      input.value = labelOf(h);
+      hide();
+      say('Chose ' + labelOf(h) + (hasElev ? '. Elevation ' + Math.round(Number(h.elevation)) + ' m.' : '. Use "Look up elevation" for the height.'));
+    }
+    function show(found) {
+      hits = found;
+      list.innerHTML = '';
+      found.forEach((h, i) => {
+        const li = document.createElement('li');
+        li.className = 'dd-opt';
+        li.setAttribute('role', 'option');
+        const main = document.createElement('span');
+        main.textContent = labelOf(h);
+        const sub = document.createElement('span');
+        sub.style.cssText = 'font-size:11px;color:var(--muted);flex:none;';
+        sub.textContent = h.postcodes && h.postcodes.length ? h.postcodes[0] : '';
+        li.append(main, sub);
+        li.addEventListener('mousedown', (e) => { e.preventDefault(); pickHit(h); });
+        li.addEventListener('mousemove', () => { active = i; paint(); });
+        list.appendChild(li);
+      });
+      list.hidden = !found.length;
+      input.setAttribute('aria-expanded', String(Boolean(found.length)));
+      active = -1;
+    }
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      const q = input.value.trim();
+      if (q.length < 2) { hide(); return; }
+      timer = setTimeout(async () => {
+        const mine = ++seq;
+        if (ctl) ctl.abort();
+        ctl = new AbortController();
+        try {
+          const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name=' + encodeURIComponent(q), { signal: ctl.signal });
+          const data = await r.json();
+          if (mine !== seq) return;   // a newer search is already under way
+          show((data.results || []).filter((h) => Number.isFinite(Number(h.latitude)) && Number.isFinite(Number(h.longitude))));
+        } catch (e) { if (e.name !== 'AbortError') hide(); }
+      }, 300);
     });
+    input.addEventListener('keydown', (e) => {
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && hits.length) {
+        e.preventDefault();
+        if (list.hidden) list.hidden = false;
+        active = (active + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length;
+        paint();
+      } else if (e.key === 'Escape' && !list.hidden) {
+        e.preventDefault();
+        hide();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!list.hidden && active >= 0 && hits[active]) pickHit(hits[active]);
+        else { hide(); el(p.search).click(); }
+      }
+    });
+    input.addEventListener('blur', () => setTimeout(hide, 120));
 
     el(p.device).addEventListener('click', () => {
       if (!navigator.geolocation) return say('This browser cannot share its location. Search for a place or type the numbers.', true);
@@ -908,18 +1010,63 @@
 
     box.style.display = '';
     form.style.display = '';
-    function fillPick(selected) {
-      pick.innerHTML = '';
-      const add = (value, label) => { const o = document.createElement('option'); o.value = value; o.textContent = label; pick.appendChild(o); };
-      add(NEW, 'A new station');
-      for (const st of list) add(st.slug, st.name);
-      pick.value = list.some((st) => st.slug === selected) ? selected : NEW;
-      pickRow.style.display = list.length ? '' : 'none';
-      nameRow.style.display = pick.value === NEW ? '' : 'none';
+    // The themed dropdown (the browser's own list cannot be styled). A hidden input holds the chosen value.
+    const ddBtn = $('stationPickBtn'), ddList = $('stationPickList'), ddText = $('stationPickText');
+    let options = [];
+    let activeIdx = -1;
+    function setOpen(open) {
+      ddList.hidden = !open;
+      ddBtn.setAttribute('aria-expanded', String(open));
+      if (open) {
+        activeIdx = Math.max(0, options.findIndex((o) => o.value === pick.value));
+        paintActive();
+      }
     }
+    function paintActive() {
+      [...ddList.children].forEach((li, i) => li.classList.toggle('active', i === activeIdx));
+      const li = ddList.children[activeIdx];
+      if (li && li.scrollIntoView) li.scrollIntoView({ block: 'nearest' });
+    }
+    function choose(value) {
+      pick.value = value;
+      const o = options.find((x) => x.value === value) || options[0];
+      ddText.textContent = o ? o.label : '';
+      [...ddList.children].forEach((li, i) => li.setAttribute('aria-selected', String(options[i].value === value)));
+      nameRow.style.display = value === NEW ? '' : 'none';
+      setOpen(false);
+    }
+    function fillPick(selected) {
+      options = [{ value: NEW, label: 'A new station' }, ...list.map((st) => ({ value: st.slug, label: st.name }))];
+      ddList.innerHTML = '';
+      options.forEach((o) => {
+        const li = document.createElement('li');
+        li.className = 'dd-opt';
+        li.setAttribute('role', 'option');
+        li.textContent = o.label;
+        li.addEventListener('click', () => { choose(o.value); ddBtn.focus(); });
+        ddList.appendChild(li);
+      });
+      choose(list.some((st) => st.slug === selected) ? selected : NEW);
+      pickRow.style.display = list.length ? '' : 'none';
+    }
+    ddBtn.addEventListener('click', () => setOpen(ddList.hidden));
+    ddBtn.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (ddList.hidden) { setOpen(true); return; }
+        activeIdx = (activeIdx + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+        paintActive();
+      } else if (e.key === 'Enter' && !ddList.hidden) {
+        e.preventDefault();
+        choose(options[activeIdx].value);
+      } else if (e.key === 'Escape' && !ddList.hidden) {
+        e.preventDefault();
+        setOpen(false);
+      }
+    });
+    document.addEventListener('click', (e) => { if (!$('stationDd').contains(e.target)) setOpen(false); });
     const wanted = new URLSearchParams(window.location.search).get('station') || saved.station || '';
     fillPick(wanted);
-    pick.addEventListener('change', () => { nameRow.style.display = pick.value === NEW ? '' : 'none'; });
 
     // The plan's site name is a good first name for the station.
     try {
@@ -962,8 +1109,8 @@
         if (isNew) { list.push({ slug: data.slug, name: data.name, seen: false }); fillPick(data.slug); }
         say('✓ ' + data.name + ' is ready. Its key is filled in under Advanced. Enter the Wi-Fi below.', 'ok');
         go.textContent = 'Make a new key';
-        $('esp32Fields').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        $('esp_wifi_ssid').focus({ preventScroll: true });
+        // Stay where the person is looking: bring the message into view, do not jump down the page.
+        status.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       } catch (err) {
         say(err.message, 'bad');
       } finally {
