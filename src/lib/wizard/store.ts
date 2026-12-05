@@ -24,6 +24,8 @@ export type Persisted = {
   goalsTouched: boolean;
   siteName: string;
   startedAt: string;
+  /** The steps of the road (order, print, assemble, ...) the person has ticked. Kept with the plan, here and in the account. */
+  roadmap: Record<string, boolean>;
 };
 
 type DraftState = Persisted & {
@@ -43,6 +45,7 @@ type DraftState = Persisted & {
   setGdex: (gdex: boolean) => void;
   setGoals: (goals: Goal[]) => void;
   toggleCheck: (id: string) => void;
+  setRoadmapStep: (id: string, done: boolean) => void;
   reviseGoal: (id: string, text: string, why: string) => void;
   markGoalsTouched: () => void;
   loadShared: (data: Persisted) => void;
@@ -58,6 +61,7 @@ function emptyPersisted(): Persisted {
     goalsTouched: false,
     siteName: "",
     startedAt: "",
+    roadmap: {},
   };
 }
 
@@ -71,6 +75,7 @@ function pick(state: DraftState): Persisted {
     goalsTouched: state.goalsTouched,
     siteName: state.siteName,
     startedAt: state.startedAt,
+    roadmap: state.roadmap,
   };
 }
 
@@ -97,6 +102,7 @@ function sanitize(raw: unknown): Persisted | null {
       gdex: value.answers.gdex === true,
     },
     checks: value.checks ?? {},
+    roadmap: cleanRoadmap(value.roadmap),
     goals: Array.isArray(value.goals) ? value.goals : [],
     goalLog: Array.isArray(value.goalLog) ? value.goalLog : [],
   };
@@ -107,8 +113,18 @@ export function sanitizeDraft(raw: unknown): Persisted | null {
   return sanitize(raw);
 }
 
+/** Only ticks (true) for known step names, so a saved or shared draft cannot carry anything else. */
+function cleanRoadmap(raw: unknown): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  if (raw && typeof raw === "object") {
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) if (v === true && /^[a-z]{2,20}$/.test(k)) out[k] = true;
+  }
+  return out;
+}
+
 export function encodeDraft(data: Persisted): string {
-  const json = JSON.stringify({ ...data, checks: {} });
+  // A shared link carries the words of the plan, not the person's own ticks or progress.
+  const json = JSON.stringify({ ...data, checks: {}, roadmap: {} });
   const bytes = new TextEncoder().encode(json);
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -185,6 +201,12 @@ export const useDraft = create<DraftState>((set, get) => ({
   setGdex: (gdex) => set({ answers: { ...get().answers, gdex } }),
   setGoals: (goals) => set({ goals }),
   toggleCheck: (id) => set({ checks: { ...get().checks, [id]: !get().checks[id] } }),
+  setRoadmapStep: (id, done) => {
+    const next = { ...get().roadmap };
+    if (done) next[id] = true;
+    else delete next[id];
+    set({ roadmap: next });
+  },
   reviseGoal: (id, text, why) => {
     const current = get().goals.find((goal) => goal.id === id);
     if (!current || current.text === text.trim()) return;
@@ -206,6 +228,8 @@ export const useDraft = create<DraftState>((set, get) => ({
     set({
       ...data,
       checks: get().checks,
+      // A plan brings its own progress (a shared one brings none), so another plan's ticks are not carried over.
+      roadmap: cleanRoadmap(data.roadmap),
       hydrated: true,
       startedAt: data.startedAt || new Date().toISOString(),
     });

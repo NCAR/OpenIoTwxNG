@@ -10,7 +10,8 @@
  *    the CDC and EPA layers) and any https address a person points the page at as their own server. Plain http,
  *    websockets and other schemes are not allowed.
  *  - img-src: map tiles and station photos come from many https hosts.
- *  - frame-src: the dashboard embed (Metabase) over https. Nothing may embed US (frame-ancestors 'none').
+ *  - frame-src: the dashboard embed (Metabase) over https. Nothing may embed US (frame-ancestors 'none'), except that this site's own flasher
+ *    pages put the chat window (/chat-embed) in a frame so the chat stays with the person there (frame-ancestors 'self', that one path only).
  *  - object-src 'none', base-uri 'self', form-action 'self': the usual closing of the side doors.
  */
 export const CONTENT_SECURITY_POLICY = [
@@ -29,6 +30,9 @@ export const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+/** The one path that may be framed, by pages of this same site only. */
+export const CHAT_EMBED_PATH = "/chat-embed";
+
 export const SECURITY_HEADERS: Record<string, string> = {
   "Content-Security-Policy": CONTENT_SECURITY_POLICY,
   // Browsers only honour this over https, so it is harmless on http://localhost. No includeSubDomains: this site
@@ -40,4 +44,11 @@ export const SECURITY_HEADERS: Record<string, string> = {
   // The location button and the flasher (USB serial) need these two. Nothing else is needed.
   "Permissions-Policy": "geolocation=(self), serial=(self), usb=(self), camera=(), microphone=(), payment=()",
   "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+};
+
+/** The same headers, with the chat window allowed to sit in a frame of this site's own pages (and nobody else's). */
+export const CHAT_EMBED_HEADERS: Record<string, string> = {
+  ...SECURITY_HEADERS,
+  "Content-Security-Policy": CONTENT_SECURITY_POLICY.replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
+  "X-Frame-Options": "SAMEORIGIN",
 };

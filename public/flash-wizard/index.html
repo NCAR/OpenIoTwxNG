@@ -259,6 +259,7 @@
   <link rel="stylesheet" href="theme.css" />
   <script src="dialog.js"></script>
   <script src="header.js" defer></script>
+  <script src="chat.js" defer></script>
 </head>
 <body>
 
@@ -1090,11 +1091,20 @@
     const NEW = '__new';
     const say = (text, kind) => { status.textContent = text; status.className = 'station-status' + (kind ? ' ' + kind : ''); };
 
+    // Settings left in this browser tab by someone else (another account, or after signing out) are not this person's: forget them, key included.
+    const dropSavedStation = () => {
+      delete saved.station;
+      if (saved.config) delete saved.config.up_key;
+      $('esp_up_key').value = '';
+      try { sessionStorage.setItem('iotwx_setup', JSON.stringify(saved)); } catch (e) { /* the page just does not keep them */ }
+    };
     let list = [];
     try {
       const res = await fetch(API, { credentials: 'same-origin', headers: { accept: 'application/json' } });
       const isJson = (res.headers.get('content-type') || '').includes('json');
       if (res.status === 401 && isJson) {
+        // Signed out: settings that came with a station (and its key) are not this person's. A key typed by hand is left alone.
+        if (saved.station) dropSavedStation();
         box.style.display = '';
         out.style.display = '';
         $('stationSignIn').href = '/login?next=' + encodeURIComponent(window.location.pathname + window.location.search);
@@ -1103,6 +1113,7 @@
       if (!res.ok || !isJson) return;   // no site behind this page (a plain file server): the form works without it
       list = (await res.json()).stations || [];
     } catch { return; }
+    if (saved.station && !list.some((st) => st.slug === saved.station)) dropSavedStation();
 
     box.style.display = '';
     form.style.display = '';

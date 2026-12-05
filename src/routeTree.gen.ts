@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AnalysisRouteImport } from './routes/analysis'
+import { Route as ChatEmbedRouteImport } from './routes/chat-embed'
 import { Route as ChordsRouteImport } from './routes/chords'
 import { Route as CommunityRouteImport } from './routes/community'
 import { Route as ContactRouteImport } from './routes/contact'
@@ -70,6 +71,11 @@ const AdminRoute = AdminRouteImport.update({
 const AnalysisRoute = AnalysisRouteImport.update({
   id: '/analysis',
   path: '/analysis',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChatEmbedRoute = ChatEmbedRouteImport.update({
+  id: '/chat-embed',
+  path: '/chat-embed',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChordsRoute = ChordsRouteImport.update({
@@ -268,6 +274,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/admin': typeof AdminRoute
   '/analysis': typeof AnalysisRoute
+  '/chat-embed': typeof ChatEmbedRoute
   '/chords': typeof ChordsRoute
   '/community': typeof CommunityRoute
   '/contact': typeof ContactRoute
@@ -312,6 +319,7 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/admin': typeof AdminRoute
   '/analysis': typeof AnalysisRoute
+  '/chat-embed': typeof ChatEmbedRoute
   '/chords': typeof ChordsRoute
   '/community': typeof CommunityRoute
   '/contact': typeof ContactRoute
@@ -357,6 +365,7 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/admin': typeof AdminRoute
   '/analysis': typeof AnalysisRoute
+  '/chat-embed': typeof ChatEmbedRoute
   '/chords': typeof ChordsRoute
   '/community': typeof CommunityRoute
   '/contact': typeof ContactRoute
@@ -403,6 +412,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/analysis'
+    | '/chat-embed'
     | '/chords'
     | '/community'
     | '/contact'
@@ -447,6 +457,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/analysis'
+    | '/chat-embed'
     | '/chords'
     | '/community'
     | '/contact'
@@ -491,6 +502,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/analysis'
+    | '/chat-embed'
     | '/chords'
     | '/community'
     | '/contact'
@@ -536,6 +548,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   AdminRoute: typeof AdminRoute
   AnalysisRoute: typeof AnalysisRoute
+  ChatEmbedRoute: typeof ChatEmbedRoute
   ChordsRoute: typeof ChordsRoute
   CommunityRoute: typeof CommunityRoute
   ContactRoute: typeof ContactRoute
@@ -602,6 +615,13 @@ declare module '@tanstack/react-router' {
       path: '/analysis'
       fullPath: '/analysis'
       preLoaderRoute: typeof AnalysisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chat-embed': {
+      id: '/chat-embed'
+      path: '/chat-embed'
+      fullPath: '/chat-embed'
+      preLoaderRoute: typeof ChatEmbedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/chords': {
@@ -892,6 +912,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   AdminRoute: AdminRoute,
   AnalysisRoute: AnalysisRoute,
+  ChatEmbedRoute: ChatEmbedRoute,
   ChordsRoute: ChordsRoute,
   CommunityRoute: CommunityRoute,
   ContactRoute: ContactRoute,

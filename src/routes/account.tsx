@@ -51,6 +51,12 @@ function Account() {
     const plan = await loadPlan({ data: { id } });
     if (!plan) return toast.error("That plan is gone.");
     useDraft.getState().loadShared(plan.data as Persisted);
+    try {
+      // The progress ticked from now on is kept with this plan.
+      window.localStorage.setItem("openiotwx-plan-id", id);
+    } catch {
+      /* the progress stays on this device */
+    }
     void navigate({ to: "/plan" });
   }
 

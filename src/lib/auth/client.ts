@@ -1,4 +1,5 @@
 import { twoFactorClient } from "better-auth/client/plugins";
+import { forgetSessionData } from "./forget";
 import { createAuthClient } from "better-auth/react";
 
 /**
@@ -32,6 +33,8 @@ export const authEnabled = import.meta.env.VITE_AUTH_ENABLED !== "false";
  */
 export async function signOut(redirectTo = "/"): Promise<void> {
   const { error } = await authClient.signOut();
+  // The next person on this tab must not see the last person's flasher settings (with their station key) or chat.
+  forgetSessionData();
   if (error) throw new Error(error.message ?? "Sign-out failed");
   window.location.href = redirectTo;
 }

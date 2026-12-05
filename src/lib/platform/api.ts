@@ -40,6 +40,16 @@ export const savePlan = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => (await import("./service.server")).savePlan(context.profile.userId, data));
 
+/** Keep the person's progress along the road (the steps they ticked) with their saved plan. */
+export const savePlanProgress = createServerFn({ method: "POST" })
+  .middleware([appUserMiddleware])
+  .validator(z.object({ id, roadmap: z.record(z.string().regex(/^[a-z]{2,20}$/), z.boolean()) }))
+  .handler(async ({ context, data }) => {
+    const ok = await (await import("./service.server")).savePlanProgress(context.profile.userId, data.id, data.roadmap);
+    if (!ok) throw new Error("Plan not found");
+    return true;
+  });
+
 /** Turn a saved plan's share link and QR code on or off. */
 export const setPlanSharing = createServerFn({ method: "POST" })
   .middleware([appUserMiddleware])

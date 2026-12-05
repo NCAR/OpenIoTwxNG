@@ -1,10 +1,11 @@
-import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import { createRootRoute, HeadContent, Outlet, Scripts, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { Toaster } from "sonner";
 import { ConfirmHost } from "@/components/confirm-dialog";
 import { AuthProvider } from "@/lib/auth/provider";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
 import { ChatWidget } from "@/components/chat-widget";
+import { RoadmapSync } from "@/components/roadmap-sync";
 import { useDraft } from "@/lib/wizard/store";
 import appCss from "../styles.css?url";
 
@@ -43,6 +44,8 @@ function Root() {
   useEffect(() => {
     hydrate();
   }, [hydrate]);
+  // The chat window that the flasher pages put in a frame is only the chat: no header, footer or page around it.
+  const embedded = useRouterState({ select: (s) => s.location.pathname === "/chat-embed" });
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -57,10 +60,11 @@ function Root() {
       </head>
       <body>
         <AuthProvider>
-          <SiteHeader />
+          {embedded ? null : <SiteHeader />}
           <Outlet />
-          <SiteFooter />
-          <ChatWidget />
+          {embedded ? null : <SiteFooter />}
+          <RoadmapSync />
+          {embedded ? null : <ChatWidget />}
           <Toaster
             position="bottom-center"
             toastOptions={{

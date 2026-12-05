@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { CONTENT_SECURITY_POLICY, SECURITY_HEADERS } from "./headers.ts";
+import { CHAT_EMBED_HEADERS, CHAT_EMBED_PATH, CONTENT_SECURITY_POLICY, SECURITY_HEADERS } from "./headers.ts";
 
 const directive = (name: string) => CONTENT_SECURITY_POLICY.split("; ").find((d) => d.startsWith(`${name} `)) ?? "";
 
@@ -19,6 +19,17 @@ describe("security headers", () => {
     assert.equal(directive("base-uri"), "base-uri 'self'");
     assert.equal(directive("form-action"), "form-action 'self'");
     assert.ok(directive("default-src").includes("'self'"));
+  });
+
+  it("lets only the chat window be framed, and only by this site's own pages", () => {
+    assert.equal(CHAT_EMBED_PATH, "/chat-embed");
+    assert.match(CHAT_EMBED_HEADERS["Content-Security-Policy"], /frame-ancestors 'self'(;|$)/);
+    assert.ok(!CHAT_EMBED_HEADERS["Content-Security-Policy"].includes("frame-ancestors 'none'"));
+    assert.equal(CHAT_EMBED_HEADERS["X-Frame-Options"], "SAMEORIGIN");
+    // everything else about it is the same
+    assert.equal(CHAT_EMBED_HEADERS["Permissions-Policy"], SECURITY_HEADERS["Permissions-Policy"]);
+    assert.equal(CHAT_EMBED_HEADERS["Strict-Transport-Security"], SECURITY_HEADERS["Strict-Transport-Security"]);
+    assert.ok(CHAT_EMBED_HEADERS["Content-Security-Policy"].includes("script-src 'self' 'unsafe-inline'"));
   });
 
   it("allows no eval and no scripts from other sites", () => {

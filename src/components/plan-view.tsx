@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { PlanRegister, PlanSave, usePlanPublish } from "@/components/plan-publish";
+import { RoadmapPanel } from "@/components/roadmap-panel";
 import { ArrowRight, Check, Copy, Cpu, Printer, RotateCcw, Share2, Zap } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -117,6 +118,8 @@ export function PlanView() {
       goalsTouched: state.goalsTouched,
       siteName: state.siteName,
       startedAt: state.startedAt,
+      // A shared link carries the words of the plan, not this person's progress.
+      roadmap: {},
     };
   }
 
@@ -169,6 +172,8 @@ export function PlanView() {
           ? "The community questions were skipped on this path."
           : "Share it as a draft. The four purposes below are a picture of this first pass, not a grade."}
       </p>
+
+      <RoadmapPanel />
 
       <PlanSave pub={pub} />
 

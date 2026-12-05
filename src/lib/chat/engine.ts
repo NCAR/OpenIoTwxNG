@@ -1,6 +1,10 @@
 import { blankAnswers, hasLocation, type Answers } from "../wizard/types.ts";
 import { isSkip, matchMulti, matchSingle, matchYesNo, mentionsExtremes, onlyMissing, parseSelection, readSupport, type SupportRead } from "./keywords.ts";
 import { FIELDS, FIELD_BY_KEY, askText, type FieldKey, type FieldSpec } from "./spec.ts";
+import { KNOWLEDGE_BY_ID, NO_ANSWER, isAsking, readKnowledge, type KnowledgeEntry } from "./knowledge.ts";
+import { NAV_BY_ID, asksToGo, readNavigation, type NavId } from "./navigation.ts";
+import type { ChatAction, ChatContext } from "./nudge.ts";
+import { answerProgress, readProgress, type StepId } from "./roadmap.ts";
 
 /**
  * The conversation is driven by this file, not by the language model. The model only reads one
@@ -42,6 +46,10 @@ export type Extraction = {
   exclude?: string[];
   /** The model judged that this message is not an answer but a request for help. */
   topic?: "support";
+  /** The person asked to be taken to one of the site's places (one of the fixed ids). */
+  go?: NavId;
+  /** The person asked what something is: one of the approved answers (an id from the knowledge list). */
+  ask?: string;
 };
 
 /**
@@ -104,6 +112,8 @@ export function validateExtraction(raw: unknown): Extraction {
     if (ids.length) out.exclude = [...new Set(ids)];
   }
   if (source.topic === "support") out.topic = "support";
+  if (typeof source.go === "string" && source.go in NAV_BY_ID) out.go = source.go as NavId;
+  if (typeof source.ask === "string" && source.ask in KNOWLEDGE_BY_ID) out.ask = source.ask;
   return out;
 }
 
@@ -332,6 +342,12 @@ export type Turn = {
   asking: FieldSpec | null;
   /** Set when the message was a problem or a request for a person, not an answer. */
   handoff?: Handoff;
+  /** Set when the person asked to be taken somewhere: the page opens at once. */
+  go?: { id: NavId; label: string };
+  /** Buttons to show under the reply (a source to read, a page to open, what to do next). */
+  actions?: ChatAction[];
+  /** A step on the road the person said they have finished, to be ticked. */
+  mark?: StepId;
 };
 
 const DONE_TEXT =
@@ -342,6 +358,28 @@ function acknowledge(state: ChatState, understood: FieldKey[]): string {
   if (!rows.length) return "";
   return `Got it. ${rows.map((row) => `${row.label}: ${row.value}`).join(". ")}.`;
 }
+
+function goTurn(state: ChatState, current: FieldSpec | null, id: NavId, usedModel: boolean): Turn {
+  const label = NAV_BY_ID[id].label;
+  return { state, understood: [], usedModel, asking: current, go: { id, label }, reply: `Opening ${label}…` };
+}
+
+/** An approved answer, then the question we were on. */
+function askTurn(state: ChatState, current: FieldSpec | null, entry: KnowledgeEntry, usedModel: boolean): Turn {
+  const back = current ? `\n\nWhen you're ready, we carry on with the plan:\n${askText(current, state.answers.intent)}` : "";
+  const actions: ChatAction[] = [];
+  if (entry.go) actions.push({ label: entry.go.label, go: entry.go.id });
+  if (entry.source) actions.push({ label: `Read more: ${entry.source.label}`, href: entry.source.url });
+  return { state, understood: [], usedModel, asking: current, reply: `${entry.answer}${back}`, actions: actions.length ? actions : undefined };
+}
+
+/** A question that asks what something is, which is not listed. It gets no guess. */
+function noAnswerTurn(state: ChatState, current: FieldSpec | null): Turn {
+  const back = current ? `\n\nWhen you're ready, we carry on with the plan:\n${askText(current, state.answers.intent)}` : "";
+  return { state, understood: [], usedModel: false, asking: current, reply: `${NO_ANSWER}${back}` };
+}
+
+const DEFINITION_QUESTION = /^\s*(?:what(?:'s| is| are| does)|who(?:'s| is| are)|define|explain|tell me about|what do you know about)\b/i;
 
 function handoffTurn(state: ChatState, current: FieldSpec | null, text: string, read: SupportRead, usedModel: boolean): Turn {
   const back = current ? `\nWhen you are ready, we carry on with the plan:\n${askText(current, state.answers.intent)}` : "";
@@ -360,6 +398,8 @@ export async function handleUserMessage(
   message: string,
   extract?: Extractor,
   locate?: Locator,
+  /** What the chat knows about the person (their road so far). Without it, nothing about the road is said. */
+  ctx?: ChatContext,
 ): Promise<Turn> {
   const text = message.trim().slice(0, 600);
   const current = nextField(state);
@@ -367,6 +407,26 @@ export async function handleUserMessage(
 
   // Someone who asks for a person gets one, whatever the question was.
   if (support.explicit) return handoffTurn(state, current, text, support, false);
+
+  // "What is GDEX?": an approved answer, then the question we were on. Nothing is guessed.
+  const known = readKnowledge(text);
+  if (known) return askTurn(state, current, known, false);
+
+  // "I did this, what next?", "I ordered the parts", "where am I?": the road from the survey to the forecast.
+  if (ctx) {
+    const road = readProgress(text);
+    if (road) {
+      const said = answerProgress(road, ctx.roadmap);
+      const actions: ChatAction[] = said.go ? [{ label: said.go.label, go: said.go.id }] : [];
+      return { state, understood: [], usedModel: false, asking: current, reply: said.reply, actions: actions.length ? actions : undefined, mark: said.mark };
+    }
+  }
+
+  // "I want analysis", "take me to the map", "I want to flash": go there at once. A bare name only goes when it is not an answer to the question.
+  const nav = readNavigation(text);
+  if (nav && (nav.explicit || Object.keys(keywordExtraction(current, text)).length === 0)) {
+    return goTurn(state, current, nav.id, false);
+  }
 
   // The place's name is free text. No model needed.
   if (current?.key === "siteName") {
@@ -421,6 +481,20 @@ export async function handleUserMessage(
   }
   const modelSaidSupport = found.topic === "support";
   delete found.topic;
+  if (found.go) {
+    const id = found.go;
+    delete found.go;
+    if (usedModel && asksToGo(text)) return goTurn(state, current, id, true);
+  }
+  if (found.ask) {
+    const id = found.ask;
+    delete found.ask;
+    if (usedModel && isAsking(text) && KNOWLEDGE_BY_ID[id]) return askTurn(state, current, KNOWLEDGE_BY_ID[id], true);
+  }
+  // A "what is ...?" the list does not cover: say so, rather than let it be taken for an answer or guessed at.
+  if (DEFINITION_QUESTION.test(text) && Object.keys(keywordExtraction(current, text)).length === 0 && Object.keys(found).length === 0) {
+    return noAnswerTurn(state, current);
+  }
   found = onlyWhatWasSaid(found, current, text, support.problem);
   // Nothing from the model? Give the plain keyword match one chance at the current question.
   if (Object.keys(found).length === 0) found = keywordExtraction(current, text);

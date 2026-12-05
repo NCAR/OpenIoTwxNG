@@ -70,6 +70,8 @@ try {
   ok(`walked ${survey.length} survey screens`);
 
   // ── 2. Walk the chat, one question at a time ─────────────────────────────────
+  // A finished plan on this device makes the chat open with a suggestion about it. These checks are about the questions, so start without one.
+  await page.evaluate(() => { sessionStorage.clear(); localStorage.removeItem("openiotwx-draft-v3"); });
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Chat to plan your station" }).click();
   const dialog = page.getByRole("dialog", { name: /Plan your station by chatting/ });
@@ -156,6 +158,8 @@ try {
   expect(compared === ORDER.length * 2, `compared the title and line of all ${ORDER.length} questions`);
 
   // ── 4. The hand-off to support ───────────────────────────────────────────────
+  // A finished plan on this device makes the chat open with a suggestion about it. These checks are about the questions, so start without one.
+  await page.evaluate(() => { sessionStorage.clear(); localStorage.removeItem("openiotwx-draft-v3"); });
   await page.reload({ waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Chat to plan your station" }).click();
   const d2 = page.getByRole("dialog", { name: /Plan your station by chatting/ });
@@ -183,6 +187,8 @@ try {
   expect(prefilled.includes("can't log in"), "...with what the person wrote already in the message");
 
   // and a plain "talk to a person" works from the standing link too
+  // A finished plan on this device makes the chat open with a suggestion about it. These checks are about the questions, so start without one.
+  await page.evaluate(() => { sessionStorage.clear(); localStorage.removeItem("openiotwx-draft-v3"); });
   await page.goto(`${base}/`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Chat to plan your station" }).click();
   const d3 = page.getByRole("dialog", { name: /Plan your station by chatting/ });

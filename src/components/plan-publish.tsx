@@ -71,8 +71,11 @@ export function usePlanPublish(plan: DraftPlan) {
       goalsTouched: s.goalsTouched,
       siteName: s.siteName,
       startedAt: s.startedAt,
+      roadmap: s.roadmap,
     };
   }
+  /** What the draft says, without the progress ticks: ticking a step does not make the plan a different plan. */
+  const snapshot = () => JSON.stringify({ ...payload(), roadmap: undefined });
 
   /** Save the draft as a new plan. */
   async function save(): Promise<string | null> {
@@ -86,7 +89,7 @@ export function usePlanPublish(plan: DraftPlan) {
           data: body,
         },
       });
-      setSavedSnap(JSON.stringify(body));
+      setSavedSnap(JSON.stringify({ ...body, roadmap: undefined }));
       setShowShare(false);
       setPlanId(made.id);
       setSaved({ id: made.id, publicId: made.publicId, name: plan.siteName, sharing: false });
@@ -114,7 +117,7 @@ export function usePlanPublish(plan: DraftPlan) {
    */
   async function makeShareable(): Promise<{ id: string; publicId: string } | null> {
     let current = saved;
-    const clean = current !== null && savedSnap === JSON.stringify(payload());
+    const clean = current !== null && savedSnap === snapshot();
     if (!clean) {
       const id = await save();
       if (!id) return null;
@@ -151,7 +154,7 @@ export function usePlanPublish(plan: DraftPlan) {
 
   async function sharePlan() {
     let current = saved;
-    const clean = current !== null && savedSnap === JSON.stringify(payload());
+    const clean = current !== null && savedSnap === snapshot();
     if (clean && showShare) {
       setShowShare(false); // only hides the panel: the link stays on until "Stop sharing"
       return;

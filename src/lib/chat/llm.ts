@@ -1,4 +1,6 @@
 import type { Extractor } from "./engine.ts";
+import { KNOWLEDGE_BY_ID, KNOWLEDGE_IDS } from "./knowledge.ts";
+import { NAV_BY_ID, NAV_IDS } from "./navigation.ts";
 import { FIELD_BY_KEY, FIELDS, type FieldKey } from "./spec.ts";
 
 /**
@@ -39,6 +41,8 @@ export function buildSystemPrompt(currentKey: FieldKey | null): string {
     "",
     ...lines,
     'exclude (list of ids, optional): for a list question, when the person says "all of them except ..." or "but not ...", put the ids to leave out here and keep them out of the list itself.',
+    `go: the person asks to be taken to a page or section of the site, like "I want analysis" or "show me the map". One id: ${NAV_IDS.map((id) => `${id} = ${NAV_BY_ID[id].label}`).join("; ")}. Only when they clearly ask to go or see that place, never for an answer to a question above.`,
+    `ask: the person asks what something is or how it works and it is one of these topics. One id: ${KNOWLEDGE_IDS.map((id) => `${id} = ${KNOWLEDGE_BY_ID[id].title}`).join("; ")}. Only for a question, never for an answer to a question above.`,
     'topic: "support", only when the message is NOT an answer to any of the above: it reports a problem (something broken, an error, trouble signing in or flashing a board), asks for a person or for help with something else, or asks a question the choices cannot answer. Otherwise leave topic out.',
     "",
     currentKey

@@ -131,6 +131,20 @@ export async function getSharedPlan(publicId: string) {
   return rows[0] ?? null;
 }
 
+/**
+ * Save how far along the road a plan's owner is (the steps they ticked), inside the plan's own data. This does not change the plan's words and does not
+ * make a new plan. Returns false when the plan is not the caller's.
+ */
+export async function savePlanProgress(userId: string, id: string, roadmap: Record<string, boolean>) {
+  const sql = await getSql();
+  const clean: Record<string, boolean> = {};
+  for (const [k, v] of Object.entries(roadmap)) if (v === true && /^[a-z]{2,20}$/.test(k)) clean[k] = true;
+  const rows = await sql<{ id: string }>`
+    update plans set data = jsonb_set(data, '{roadmap}', ${JSON.stringify(clean)}::jsonb, true)
+    where id = ${id} and user_id = ${userId} returning id`;
+  return rows.length > 0;
+}
+
 /** Turn a plan's share link and QR code on or off. Returns the new setting, or null when the plan is not the caller's. */
 export async function setPlanSharing(userId: string, id: string, enabled: boolean) {
   const sql = await getSql();
