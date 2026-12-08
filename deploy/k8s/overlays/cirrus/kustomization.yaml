@@ -21,7 +21,7 @@ components:
 images:
   - name: openiotwx-app
     newName: hub.k8s.ucar.edu/openiotwx/openiotwxng # the CIRRUS registry, project "openiotwx"
-    newTag: 86be170d # the application code's hash (npm run release:cirrus)
+    newTag: 64b7b0fb # the application code's hash (npm run release:cirrus)
 
 configMapGenerator:
   - name: openiotwx-config
