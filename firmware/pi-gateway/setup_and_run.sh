@@ -31,6 +31,12 @@ if [ ! -d "$VENV_DIR" ]; then
     python3 -m venv "$VENV_DIR"
 fi
 
+# Newer Raspberry Pi OS (Debian 13) needs the GPIO library's headers to build its Python bindings. Checked on every start, so a Pi
+# that was set up earlier gets it too.
+if ! dpkg -s libgpiod-dev >/dev/null 2>&1; then
+    sudo apt install -y libgpiod-dev || true
+fi
+
 # Always activate environment
 source "$VENV_DIR/bin/activate"
 
