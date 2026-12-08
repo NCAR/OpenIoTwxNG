@@ -162,7 +162,7 @@ export const publicStations = createServerFn({ method: "GET" }).handler(async ()
 );
 
 export const stationView = createServerFn({ method: "GET" })
-  .validator(z.object({ slug: z.string().min(1).max(80), range: range.optional(), metric: z.string().max(40).optional(), share: z.string().max(64).optional() }))
+  .validator(z.object({ slug: z.string().min(1).max(80), range: range.optional(), metric: z.string().max(40).optional(), metrics: z.array(z.string().max(40)).max(8).optional(), share: z.string().max(64).optional() }))
   .handler(async ({ data }) => {
     const svc = await import("./service.server");
     const viewer = await softViewer();
@@ -179,8 +179,13 @@ export const stationView = createServerFn({ method: "GET" })
     const metric = data.metric && metrics.includes(data.metric) ? data.metric : (metrics[0] ?? station.expected_metrics[0]);
     const r: Range = data.range ?? "24h";
     const series = metric ? await svc.stationSeries(station.id, metric, r) : [];
+    // Several variables at once (for the overlay / side-by-side chart): only ones this reader may see.
+    const picked = (data.metrics ?? []).filter((m, i, a) => metrics.includes(m) && a.indexOf(m) === i);
+    const wanted = picked.length ? picked : metric ? [metric] : [];
+    const multi: Record<string, Awaited<ReturnType<typeof svc.stationSeries>>> = {};
+    await Promise.all(wanted.map(async (m) => { multi[m] = await svc.stationSeries(station.id, m, r); }));
     const canEdit = owner;
-    return { station, metric: metric ?? null, series, canEdit, viaLink };
+    return { station, metric: metric ?? null, series, multi, canEdit, viaLink };
   });
 
 /** What the owner agreed to share with NCAR and GDEX, which variables were shared or kept back, and when: the station's sharing record. */

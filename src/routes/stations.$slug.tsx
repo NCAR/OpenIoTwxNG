@@ -2,7 +2,7 @@ import { summarize } from "@/lib/platform/summary";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CopyBlock, Notice, ParamPicker, StatusDot, TimeChart, btnGhost, btnPrimary } from "@/components/platform-ui";
+import { CopyBlock, Notice, ParamPicker, StatusDot, btnGhost, btnPrimary } from "@/components/platform-ui";
 import { chordsSyncNow, editStation, getStationSharing, listVariables, newKey, removeStation, setStationParams, setStationSharing, stationView } from "@/lib/platform/api";
 import { LinkShare } from "@/components/plan-share";
 import { SharingRecord } from "@/components/sharing-record";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { confirmDialog } from "@/components/confirm-dialog";
 import { openFlasherForStation } from "@/lib/wizard/flash-handoff";
 import { GdexPanel } from "@/components/gdex-panel";
+import { MultiChart, seriesColor } from "@/components/multi-chart";
 import { PlaceForm } from "@/components/location-fields";
 
 export const Route = createFileRoute("/stations/$slug")({
@@ -26,9 +27,9 @@ function StationPage() {
   const { share } = Route.useSearch();
   const navigate = useNavigate();
   const [range, setRange] = useState<Range>("24h");
-  const [metric, setMetric] = useState<string | undefined>();
+  const [picked, setPicked] = useState<string[]>([]);
   const [newApiKey, setNewApiKey] = useState<string | null>(null);
-  const view = useAsync(() => stationView({ data: { slug, range, metric, share } }), [slug, range, metric, share], 20000);
+  const view = useAsync(() => stationView({ data: { slug, range, metrics: picked, share } }), [slug, range, picked.join(","), share], 20000);
 
   if (view.loading && !view.data) return <p className="mx-auto max-w-5xl px-4 py-16 text-muted">Loading station…</p>;
   if (!view.data) {
@@ -45,10 +46,13 @@ function StationPage() {
     );
   }
 
-  const { station, series, canEdit, viaLink } = view.data;
-  const active = view.data.metric;
-  const info = active ? metricInfo(active) : null;
+  const { station, multi, canEdit, viaLink } = view.data;
   const metrics = Object.entries(station.last_values);
+  const names = metrics.map(([k]) => k);
+  // The variables on the chart: what the reader picked, or the first one until they pick.
+  const shown = picked.filter((k) => names.includes(k));
+  const chosen = shown.length ? shown : names.slice(0, 1);
+  const toggle = (k: string) => setPicked(chosen.includes(k) ? (chosen.length > 1 ? chosen.filter((x) => x !== k) : chosen) : [...chosen, k].slice(0, 6));
   const summary = summarize(station.last_values);
   const origin = typeof window === "undefined" ? "" : window.location.origin;
 
@@ -92,17 +96,22 @@ function StationPage() {
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {metrics.map(([k, x]) => {
             const m = metricInfo(k);
+            const on = chosen.includes(k);
             return (
               <button
                 key={k}
                 type="button"
-                onClick={() => setMetric(k)}
-                aria-pressed={k === active}
-                className={cn(
-                  "rounded-2xl border bg-card p-3 text-left",
-                  k === active ? "border-kelp" : "border-line",
-                )}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData("text/x-metric", k);
+                  e.dataTransfer.effectAllowed = "copy";
+                }}
+                onClick={() => toggle(k)}
+                aria-pressed={on}
+                title="Click to add or remove it from the chart, or drag it onto the chart"
+                className={cn("relative cursor-grab rounded-2xl border bg-card p-3 text-left active:cursor-grabbing", on ? "border-2 border-kelp" : "border-line")}
               >
+                {on ? <span className="absolute right-3 top-3 h-3 w-3 rounded-full" style={{ background: seriesColor(names.indexOf(k)) }} aria-hidden /> : null}
                 <p className="text-xs text-muted">{m.label}</p>
                 <p className="mt-1 font-display text-2xl tabular-nums">
                   {Math.round(x.v * 100) / 100}
@@ -120,10 +129,13 @@ function StationPage() {
         </p>
       )}
 
-      {active && info ? (
+      {chosen.length ? (
         <section className="mt-6">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-xl">{info.label}</h2>
+            <div>
+              <h2 className="font-display text-xl">{chosen.map((k) => metricInfo(k).label).join(" · ")}</h2>
+              <p className="text-xs text-muted">Click variables above to add them (up to 6), or drag one onto the chart.</p>
+            </div>
             <div className="flex gap-1" role="group" aria-label="Time range">
               {(Object.keys(RANGES) as Range[]).map((r) => (
                 <button
@@ -141,7 +153,13 @@ function StationPage() {
               ))}
             </div>
           </div>
-          <TimeChart points={series} unit={info.unit} label={info.label} />
+          <MultiChart
+            data={multi}
+            order={chosen.filter((k) => multi[k])}
+            colorOf={(k) => seriesColor(names.indexOf(k))}
+            hours={RANGES[range].hours}
+            onDropMetric={(k) => names.includes(k) && !chosen.includes(k) && setPicked([...chosen, k].slice(0, 6))}
+          />
           {viaLink ? null : <Downloads station={station} hours={RANGES[range].hours} />}
         </section>
       ) : null}
