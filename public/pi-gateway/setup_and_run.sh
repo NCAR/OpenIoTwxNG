@@ -18,7 +18,10 @@ if [ ! -d "$VENV_DIR" ]; then
     echo -e "${GREEN}=== Initial Setup ==="
     echo -e "[1/4] Enabling I2C/SPI...${NC}"
     sudo raspi-config nonint do_i2c 0 || true
-    sudo raspi-config nonint do_spi 0 || true
+    # install.sh already enabled SPI with one chip select (dtoverlay=spi0-1cs); enabling it again would undo that.
+    if ! grep -qs '^dtoverlay=spi0-1cs' /boot/firmware/config.txt /boot/config.txt; then
+        sudo raspi-config nonint do_spi 0 || true
+    fi
 
     echo -e "${GREEN}[2/4] Installing system packages...${NC}"
     sudo apt update && sudo apt install -y \

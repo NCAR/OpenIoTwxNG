@@ -81,6 +81,23 @@ EOF
   printf 'IOTWX_API_KEY=%s\n' "$API_KEY" | sudo install -m 600 -o root -g root /dev/stdin "$ENV_FILE"
 fi
 
+# The radio's chip-select pin (GPIO7) must be free for the gateway to use. Current Raspberry Pi OS lets the kernel's SPI driver take it
+# (both /dev/spidev0.0 and /dev/spidev0.1 exist), and then the radio fails with "Device or resource busy". Give the kernel one chip
+# select (GPIO8) instead. Takes effect after a restart; the old file is kept as config.txt.bak.
+REBOOT_NEEDED=0
+CONFIG=/boot/firmware/config.txt
+[ -f "$CONFIG" ] || CONFIG=/boot/config.txt
+if [ -f "$CONFIG" ] && ! grep -q '^dtoverlay=spi0-1cs' "$CONFIG"; then
+  echo "== Freeing the radio's chip-select pin in $CONFIG (backup: $CONFIG.bak)"
+  sudo cp "$CONFIG" "$CONFIG.bak"
+  if grep -q '^dtparam=spi=on' "$CONFIG"; then
+    sudo sed -i 's/^dtparam=spi=on/dtoverlay=spi0-1cs/' "$CONFIG"
+  else
+    echo 'dtoverlay=spi0-1cs' | sudo tee -a "$CONFIG" >/dev/null
+  fi
+  REBOOT_NEEDED=1
+fi
+
 echo "== 4/4 Installing the service and starting it (the first start takes a few minutes)"
 sudo cp "$DIR/lora-gateway.service" /etc/systemd/system/lora-gateway.service
 sudo systemctl daemon-reload
@@ -89,3 +106,8 @@ sudo systemctl restart lora-gateway
 echo
 echo "Done. Check it:    systemctl status lora-gateway"
 echo "Watch it live:     journalctl -u lora-gateway -f"
+if [ "$REBOOT_NEEDED" = 1 ]; then
+  echo
+  echo "One setting changed that needs a restart of the Pi. Run:   sudo reboot"
+  echo "Wait a minute, sign in again, and the gateway starts by itself."
+fi

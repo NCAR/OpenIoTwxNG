@@ -354,6 +354,7 @@ def main():
     print("[info]: Waiting for LoRa packets...")
 
     recent_stations = set()
+    last_station_info = {}  # when each station's info packet was last passed on
     last_debug_log = 0
     while True:
         if not mqtt_client.connected:
@@ -413,6 +414,12 @@ def main():
 
                 recent_stations.add(station_id)
                 mqtt_client.station_count = len(recent_stations)
+
+                if packet_data.get('t') == 'E':
+                    # A station repeats its info packet dozens of times in a few seconds; once a minute is plenty.
+                    if time.time() - last_station_info.get(station_id, 0) < 60:
+                        continue
+                    last_station_info[station_id] = time.time()
 
                 lora_msg = map_packet_fields(packet_data)
                 lora_msg['rssi'] = radio.last_rssi if hasattr(radio, 'last_rssi') else 0

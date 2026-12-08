@@ -189,8 +189,9 @@ function Guide({ stations }: { stations: number }) {
             Pi's administrator account can read.
           </p>
           <p className="mt-2 text-sm text-muted">
-            If it complains about SPI or I²C on the very first start, reboot the Pi once with <code>sudo reboot</code>. The service
-            then starts on its own.
+            At the end it may say one setting changed and ask you to run <code>sudo reboot</code> (it frees the radio's chip-select pin on current
+            Raspberry Pi OS). Do that once, wait a minute, and the service starts on its own. Use Raspberry Pi OS Lite (64-bit), the current
+            release.
           </p>
         </>
       ),
