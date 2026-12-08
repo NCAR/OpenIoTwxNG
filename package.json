@@ -34,6 +34,7 @@
     "e2e:security": "node scripts/e2e-security.mjs",
     "check:manifests": "node scripts/check-manifests.mjs",
     "release:cirrus": "node scripts/release-cirrus.mjs",
+    "release:cluster": "node scripts/release-cluster.mjs",
     "backup:pull": "node scripts/backup-pull.mjs",
     "k8s:rehearse": "node deploy/k8s/rehearse.mjs",
     "gdex:release": "node scripts/gdex-release.mjs",
