@@ -396,10 +396,10 @@ a:focus-visible > .logo-mark {
 
 /* Chart series colours: eight fixed hues in a fixed order (validated palette), stepped separately for the dark surface. */
 :root {
-  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
-  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+  --series-1: #2563eb; --series-2: #e5252a; --series-3: #2e9e44; --series-4: #e6b800;
+  --series-5: #8e3fd1; --series-6: #00b3d1; --series-7: #f57c00; --series-8: #e83e8c;
 }
 :root[data-theme="dark"] {
-  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
-  --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
+  --series-1: #4d8dff; --series-2: #ff5a5f; --series-3: #3fc15a; --series-4: #f2c94c;
+  --series-5: #b57bee; --series-6: #26c6e0; --series-7: #ff9a2e; --series-8: #ff6ba8;
 }
