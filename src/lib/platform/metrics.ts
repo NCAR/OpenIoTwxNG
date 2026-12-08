@@ -57,7 +57,18 @@ export function metricInfo(key: string): MetricInfo {
   const known = ALL.find((m) => m.key === key);
   if (known) return known;
   const hit = GATEWAY_LABELS.find(([m]) => key === m || key.endsWith(`_${m}`));
-  return hit ? { key, label: hit[1], unit: hit[2] } : { key, label: key, unit: "" };
+  if (!hit) return { key, label: key, unit: "" };
+  // The part before the measurement is the sensor that produced it. Say which one, so two temperature sensors are not both "Air temperature".
+  const sensor = key === hit[0] ? "" : key.slice(0, key.length - hit[0].length - 1);
+  return { key, label: sensor ? `${hit[1]} (${sensorName(sensor)})` : hit[1], unit: hit[2] };
+}
+
+/** "bme680" -> "BME680", "sht45" -> "SHT45", "pa1010d" -> "PA1010D", "plantower" -> "Plantower". */
+export function sensorName(sensor: string): string {
+  // The TMP117 on these stations sits inside the black globe, so it is the globe thermometer.
+  if (sensor.toLowerCase() === "tmp117") return "Globe Temperature";
+  const s = sensor.replace(/_/g, " ").trim();
+  return /\d/.test(s) ? s.toUpperCase() : s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 export function metricsForMeasures(measures: MeasureId[]): string[] {
