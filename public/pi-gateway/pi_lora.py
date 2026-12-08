@@ -362,7 +362,12 @@ def main():
             print(f"[debug]: Main loop running, MQTT connected: {mqtt_client.connected}, Station count: {mqtt_client.station_count}")
             last_debug_log = current_time
 
-        packet = radio.receive(timeout=config.get('radio', {}).get('rcv_timeout', 0.5))
+        # The radio can only do one thing at a time. Listening while a pong is being sent switches it out of sending mode, so the pong
+        # is never really transmitted and the station never hears it. Take the same lock the pong thread takes, and let go of it for a
+        # moment between listens so a waiting pong can go out.
+        with mqtt_client.radio_lock:
+            packet = radio.receive(timeout=config.get('radio', {}).get('rcv_timeout', 0.5))
+        time.sleep(0.02)
         if packet is not None:
             try:
                 msg = packet.decode('utf-8')
