@@ -190,7 +190,9 @@ class MQTTClientWrapper:
             'l': load,
             'rssi': rssi,
             'rc': 0,
-            'to': station_id
+            'to': station_id,
+            # The station firmware in this repository accepts a pong only when "tar" holds its own id (older code used "to"): send both.
+            'tar': station_id
         }
         start_time = time.time()
         pong_count = 0
