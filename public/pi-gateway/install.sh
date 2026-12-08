@@ -16,6 +16,9 @@ set -euo pipefail
 SITE="${IOTWX_SITE:-https://openiotwx.k8s.ucar.edu}"
 SITE="${SITE%/}"
 DIR="$HOME/openiotwx-gateway"
+# Where the gateway files are fetched from (the site serves them; GitHub has the same files). Readings always go to $SITE.
+FILES_BASE="${IOTWX_FILES:-$SITE/pi-gateway}"
+FILES_BASE="${FILES_BASE%/}"
 ENV_FILE=/etc/lora-gateway.env
 FILES=(pi_lora.py mqtt_setup.py http_forward.py requirements.txt setup_and_run.sh lora-gateway.service font5x8.bin)
 
@@ -25,10 +28,11 @@ if [ "$(id -u)" -eq 0 ]; then
 fi
 command -v curl >/dev/null || { sudo apt update && sudo apt install -y curl; }
 
-echo "== 1/4 Downloading the gateway from $SITE"
+echo "== 1/4 Downloading the gateway from $FILES_BASE"
 mkdir -p "$DIR"
 for f in "${FILES[@]}"; do
-  curl -fsS "$SITE/pi-gateway/$f" -o "$DIR/$f"
+  curl -fsS "$FILES_BASE/$f" -o "$DIR/$f"
+  case "$f" in *.bin) ;; *) sed -i 's/\r$//' "$DIR/$f" ;; esac # Windows line endings would break the shell scripts and the service file
 done
 chmod +x "$DIR/setup_and_run.sh"
 
