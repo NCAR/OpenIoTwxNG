@@ -1,6 +1,6 @@
 import { summarize } from "@/lib/platform/summary";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CopyBlock, Notice, ParamPicker, StatusDot, btnGhost, btnPrimary } from "@/components/platform-ui";
 import { chordsSyncNow, editStation, getStationSharing, listVariables, newKey, removeStation, setStationParams, setStationSharing, stationView } from "@/lib/platform/api";
@@ -28,6 +28,7 @@ function StationPage() {
   const navigate = useNavigate();
   const [range, setRange] = useState<Range>("24h");
   const [picked, setPicked] = useState<string[]>([]);
+  const slots = useRef<Record<string, number>>({}); // which palette colour each variable on the chart has
   const [newApiKey, setNewApiKey] = useState<string | null>(null);
   const view = useAsync(() => stationView({ data: { slug, range, metrics: picked, share } }), [slug, range, picked.join(","), share], 20000);
 
@@ -52,6 +53,18 @@ function StationPage() {
   // The variables on the chart: what the reader picked, or the first one until they pick.
   const shown = picked.filter((k) => names.includes(k));
   const chosen = shown.length ? shown : names.slice(0, 1);
+  // Each variable on the chart gets its own colour from the fixed palette: the first free one, kept while it stays on the chart, so no
+  // two variables ever share a colour and the others do not change colour when one is added or removed.
+  for (const k of Object.keys(slots.current)) if (!chosen.includes(k)) delete slots.current[k];
+  const taken = new Set(Object.values(slots.current));
+  for (const k of chosen) {
+    if (slots.current[k] !== undefined) continue;
+    let n = 0;
+    while (taken.has(n)) n += 1;
+    slots.current[k] = n;
+    taken.add(n);
+  }
+  const colorOf = (k: string) => seriesColor(slots.current[k] ?? 0);
   const toggle = (k: string) => setPicked(chosen.includes(k) ? (chosen.length > 1 ? chosen.filter((x) => x !== k) : chosen) : [...chosen, k].slice(0, 6));
   const summary = summarize(station.last_values);
   const origin = typeof window === "undefined" ? "" : window.location.origin;
@@ -111,7 +124,7 @@ function StationPage() {
                 title="Click to add or remove it from the chart, or drag it onto the chart"
                 className={cn("relative cursor-grab rounded-2xl border bg-card p-3 text-left active:cursor-grabbing", on ? "border-2 border-kelp" : "border-line")}
               >
-                {on ? <span className="absolute right-3 top-3 h-3 w-3 rounded-full" style={{ background: seriesColor(names.indexOf(k)) }} aria-hidden /> : null}
+                {on ? <span className="absolute right-3 top-3 h-3 w-3 rounded-full" style={{ background: colorOf(k) }} aria-hidden /> : null}
                 <p className="text-xs text-muted">{m.label}</p>
                 <p className="mt-1 font-display text-2xl tabular-nums">
                   {Math.round(x.v * 100) / 100}
@@ -156,7 +169,7 @@ function StationPage() {
           <MultiChart
             data={multi}
             order={chosen.filter((k) => multi[k])}
-            colorOf={(k) => seriesColor(names.indexOf(k))}
+            colorOf={colorOf}
             hours={RANGES[range].hours}
             onDropMetric={(k) => names.includes(k) && !chosen.includes(k) && setPicked([...chosen, k].slice(0, 6))}
           />

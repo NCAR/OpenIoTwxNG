@@ -118,36 +118,44 @@ export function MultiChart({
   // The window moves smoothly: `target` is where the reader dragged it, `view` is eased toward it every frame.
   const [view, setView] = useState<[number, number]>(span);
   const target = useRef<[number, number]>(span);
+  const viewRef = useRef<[number, number]>(span);
   const raf = useRef(0);
   const spanKey = `${hours}`;
   const lastSpan = useRef(spanKey);
   const following = useRef(true);
+  const resetFrom = useRef<string | null>(null);
+  const prevSig = useRef(`${span[0]}-${span[1]}`);
   useEffect(() => {
-    // A different range shows everything. A refresh of the same range keeps the window where the reader left it (and keeps following "now" if it was at the end).
+    const sig = `${span[0]}-${span[1]}`;
+    // Picking another range: its data arrives a moment later, so keep showing everything until it does.
     if (lastSpan.current !== spanKey) {
       lastSpan.current = spanKey;
+      resetFrom.current = prevSig.current;
+    }
+    if (resetFrom.current !== null) {
       following.current = true;
       target.current = span;
+      if (sig !== resetFrom.current) resetFrom.current = null;
     } else {
+      // A refresh of the same range keeps the window where the reader left it (and keeps following "now" if it was at the end).
       const [a, b] = target.current;
       target.current = following.current ? [Math.max(span[0], a), span[1]] : [Math.max(span[0], a), Math.min(span[1], Math.max(b, a + 10 * MIN))];
     }
+    prevSig.current = sig;
     animate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [span[0], span[1], spanKey]);
   const animate = useCallback(() => {
     cancelAnimationFrame(raf.current);
     const tick = () => {
-      let again = false;
-      setView((v) => {
-        const [t0, t1] = target.current;
-        const n0 = v[0] + (t0 - v[0]) * 0.22;
-        const n1 = v[1] + (t1 - v[1]) * 0.22;
-        const done = Math.abs(n0 - t0) < 500 && Math.abs(n1 - t1) < 500;
-        again = !done;
-        return done ? [t0, t1] : [n0, n1];
-      });
-      if (again) raf.current = requestAnimationFrame(tick);
+      const v = viewRef.current;
+      const [t0, t1] = target.current;
+      const n0 = v[0] + (t0 - v[0]) * 0.22;
+      const n1 = v[1] + (t1 - v[1]) * 0.22;
+      const done = Math.abs(n0 - t0) < 500 && Math.abs(n1 - t1) < 500;
+      viewRef.current = done ? [t0, t1] : [n0, n1];
+      setView(viewRef.current);
+      if (!done) raf.current = requestAnimationFrame(tick);
     };
     raf.current = requestAnimationFrame(tick);
   }, []);
@@ -470,8 +478,8 @@ function Scrubber({
     else onWindow(view[0] + s, view[1]);
   };
 
-  const x0 = px(shown[0]);
-  const x1 = px(shown[1]);
+  const x0 = Math.min(Math.max(px(shown[0]), L), L + W - 8);
+  const x1 = Math.min(Math.max(px(shown[1]), x0 + 8), L + W);
   const full = view[1] - view[0] >= total * 0.995;
   return (
     <div className="mt-2">
@@ -499,7 +507,8 @@ function Scrubber({
         {/* left edge */}
         <g role="slider" tabIndex={0} aria-label="Start of the window" aria-valuenow={Math.round(view[0])} onKeyDown={key("left")} onPointerDown={start("left")} className="cursor-ew-resize outline-none">
           <rect x={x0 - 8} y={3} width={16} height={H} fill="transparent" />
-          <rect x={x0 - 2} y={H / 2 - 8} width={4} height={22} rx={2} fill="var(--color-kelp)" />
+          <rect x={x0 - 5} y={H / 2 - 10} width={10} height={26} rx={5} fill="var(--color-kelp)" stroke="var(--color-card)" strokeWidth={2} />
+          <path d={`M${x0 - 1.5},${H / 2 - 3} v12 M${x0 + 1.5},${H / 2 - 3} v12`} stroke="var(--color-card)" strokeWidth={1.2} strokeLinecap="round" pointerEvents="none" />
         </g>
         {/* right edge: the two-way arrow. Hold it and drag right to widen the chart's time axis, left to narrow it. */}
         <g role="slider" tabIndex={0} aria-label="End of the window: drag to widen or narrow" aria-valuenow={Math.round(view[1])} onKeyDown={key("right")} onPointerDown={start("right")} className="cursor-ew-resize outline-none">
