@@ -8,7 +8,7 @@ The software that runs on the stations and gateways, kept next to the site that 
 | `atomlite/esp32-atomlite-arduino-base-littlefs/` | The M5Stack Atom Lite (ESP32) station sketch. Listens on USB for the flasher's `IOTWX_CONFIG` message, validates it, saves it and applies it | `public/flash-wizard/firmware/mesonet_esp32*.bin` (4 files) |
 | `atomlite/library/IoTwx/` | The Atom Lite's library: Wi-Fi/Ethernet, time, LED, and the MQTT connection (upstream: `NCAR/esp32-atomlite-arduino-iotwx`) | compiled into the sketch |
 | `rp2040/adafruit-rp2040featherRFM/` | The Adafruit Feather RP2040 + LoRa radio station sketch. It has no network: it sends LoRa packets to a Pi | `public/flash-wizard/firmware/mesonet_rp2040.uf2` |
-| `pi-gateway/` | The Raspberry Pi that receives the LoRa packets and publishes them over MQTT (`pi_lora.py`) | runs as the `lora-gateway` service on the Pi |
+| `pi-gateway/` | The Raspberry Pi that receives the LoRa packets and sends them to the site over HTTPS with a station API key (`pi_lora.py`, `http_forward.py`; MQTT is still supported) | runs as the `lora-gateway` service on the Pi |
 
 Checked on 2026-12-04: the Atom Lite and RP2040 files the flasher serves are byte-for-byte the build output of the first and third
 folders above (SHA-256 compared), built from the `-littlefs` sketch, not from the sketch called `esp32-atomlite-arduino-base.ino`.

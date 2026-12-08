@@ -19,6 +19,11 @@ Pi gateway ─wss──┘   /mqtt                │   logins + ACL            
 The broker, the bridge and the ingress path are `deploy/k8s/components/mqtt`. Locally, `docker compose --profile mqtt up -d`
 starts a simpler broker (`deploy/mosquitto`, plain port 1883, one shared `stations` login) for development.
 
+> **A Raspberry Pi does not need any of this.** The site's own installer (`/pi-gateway/install.sh`, see `firmware/pi-gateway/install.sh`) sets the Pi up to send
+> readings over HTTPS to `/api/ingest/gateway` with a station's API key (`http_forward.py`), the same key a Wi-Fi board uses. That needs no broker login, no
+> admin step and no MQTT device id, so anyone can do it for their own station. The MQTT route below stays for Atom Lite devices that publish and for a Pi
+> whose `pi_config.json` has an `mqtt` section and no `http` section.
+
 ## What is protected
 
 | Risk | How |

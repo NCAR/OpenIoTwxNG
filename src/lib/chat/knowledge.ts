@@ -235,7 +235,7 @@ export const KNOWLEDGE: KnowledgeEntry[] = [
     title: "MQTT",
     match: [/\bmqtt\b/i, /\bdevice id\b/i],
     answer:
-      "MQTT is a light messaging protocol that small devices use to send readings through a broker. New Atom Lite stations upload over HTTPS with their station key instead, so most people never need MQTT. It is for boards that publish to a broker, and for a Raspberry Pi gateway that hears radio stations. The MQTT device ID, under Advanced on the station page, links such a device to its station.",
+      "MQTT is a light messaging protocol that small devices use to send readings through a broker. New Atom Lite stations upload over HTTPS with their station key instead, so most people never need MQTT. A Raspberry Pi gateway does not need it either: it sends the radio stations' readings over HTTPS with a station key. MQTT is only for boards that publish to a broker, and the MQTT device ID, under Advanced on the station page, links such a board to its station.",
   },
   {
     id: "pi-gateway",

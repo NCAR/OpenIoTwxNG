@@ -7,6 +7,7 @@ import adafruit_ssd1306
 import paho.mqtt.client as mqtt
 from paho.mqtt.client import CallbackAPIVersion
 from mqtt_setup import build_client, mqtt_options
+from http_forward import http_options, post_message, site_reachable
 import json
 import time
 import random
@@ -159,6 +160,11 @@ class MQTTClientWrapper:
             print(f"[error]: Publish failed to {topic}: {e}")
             return False
 
+    def forward(self, station_id, message):
+        """Send one radio station's reading on. Returns (ok, where it went or why it did not)."""
+        topic = self.msg_topic_template.format(station_id=station_id)
+        return self.publish(topic, json.dumps(message)), topic
+
     def loop(self):
         """Start the MQTT client's background processing loop."""
         try:
@@ -199,6 +205,35 @@ class MQTTClientWrapper:
                         print(f"[error]: Failed to send pong {pong_count+1} to {station_id}: {e}")
             time.sleep(0.01)
         print(f"[info]: Sent {pong_count} pongs to {station_id} over {self.pong_duration} seconds")
+
+class HttpGatewayClient(MQTTClientWrapper):
+    """The same gateway, but readings go to the site over HTTPS with a station's API key (see http_forward.py), not to a broker."""
+
+    def __init__(self, config):
+        self.http = http_options(config.get('http', {}))
+        super().__init__(config)
+        self.connected = True
+
+    def initialize_client(self):
+        print(f"[info]: Readings will be sent over HTTPS to {self.http['url']}")
+
+    def connect(self):
+        """When the last send could not reach the site, check now and then whether it is back."""
+        now = time.time()
+        if not self.connected and now - self.last_connection_attempt >= self.connection_interval:
+            self.last_connection_attempt = now
+            self.connected = site_reachable(self.http)
+            print("[info]: The site is reachable again" if self.connected else "[warn]: The site is still not reachable")
+
+    def loop(self):
+        pass
+
+    def forward(self, station_id, message):
+        ok, text = post_message(self.http, station_id, message)
+        if not ok and text.startswith("could not reach"):
+            self.connected = False
+        return ok, text
+
 
 def map_packet_fields(packet_data):
     """Map shortened Arduino packet fields to full names for MQTT publishing."""
@@ -286,7 +321,11 @@ def main():
     edge_id = get_pi_serial() or config.get('radio', {}).get('edge_id', 'default_pi')
     print(f"[info]: Using edge_id: {edge_id}")
 
-    mqtt_client = MQTTClientWrapper(config)
+    try:
+        mqtt_client = HttpGatewayClient(config) if config.get('http') else MQTTClientWrapper(config)
+    except ValueError as e:
+        print(f"[error]: Bad setting in pi_config.json: {e}")
+        return
     mqtt_client.loop()
     mqtt_client.connect()
 
@@ -373,11 +412,11 @@ def main():
                 if 'timestamp' not in lora_msg or not lora_msg['timestamp']:
                     lora_msg['timestamp'] = datetime.now(timezone.utc).isoformat()
 
-                msg_topic = mqtt_client.msg_topic_template.format(station_id=station_id)
-                if mqtt_client.publish(msg_topic, json.dumps(lora_msg)):
-                    print(f"[info]: Forwarded message for {station_id} to {msg_topic}: {lora_msg}")
+                sent, where = mqtt_client.forward(station_id, lora_msg)
+                if sent:
+                    print(f"[info]: Forwarded message for {station_id} ({where}): {lora_msg}")
                 else:
-                    print(f"[error]: Failed to forward message for {station_id} to {msg_topic}")
+                    print(f"[error]: Failed to forward message for {station_id}: {where}")
             except Exception as e:
                 print(f"[error]: Error processing packet: {e}")
 

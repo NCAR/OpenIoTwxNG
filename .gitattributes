@@ -1,0 +1,3 @@
+public/pi-gateway/* text eol=lf
+firmware/pi-gateway/*.sh text eol=lf
+public/pi-gateway/*.bin binary

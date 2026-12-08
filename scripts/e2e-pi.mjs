@@ -60,42 +60,30 @@ try {
   const bar = await page.getByRole("navigation", { name: "Setup steps" }).innerText();
   expect(/Flash[\s\S]*Raspberry Pi gateway[\s\S]*Deploy and Publish/.test(bar), "the step bar gains a Raspberry Pi step between Flash and Deploy");
   expect((await page.locator('[role="img"]').count()) >= 4, "the guide has its four illustrations");
-  expect((await page.locator("main ol > li h2").count()) >= 9, "all nine steps are there");
+  expect((await page.locator("main ol > li h2").count()) >= 7, "all seven steps are there");
 
-  // Default account is the one the scripts shipped with: nothing to change.
-  await page.getByText("so there is nothing to change").waitFor();
-  ok("with the shipped account name there is nothing to rewrite");
-
-  // Another account: every command follows.
+  // Another account: the commands follow.
   await page.getByLabel("Pi username").fill("pouya");
   await page.getByLabel("Pi hostname").fill("roof-gw");
   const pre = () => page.locator("pre").allInnerTexts().then((a) => a.join("\n---\n"));
   let text = await pre();
   expect(text.includes("ssh pouya@roof-gw.local"), "the ssh command uses their username and hostname");
-  expect(text.includes("s#/home/ncar#/home/pouya#g") && text.includes("s#^User=ncar$#User=pouya#"), "the path and user rewrite command is generated");
-  expect(text.includes("cd ~/mesonet-siparcs25/edge-servers") && text.includes("bash deploy.sh"), "clone, folder and deploy commands are present");
+  expect(/curl -fsSL http\S+\/pi-gateway\/install\.sh -o install\.sh\n(IOTWX_SITE=\S+ )?bash install\.sh/.test(text), "one command downloads the installer from this site and runs it");
+  expect(!/github\.com|git clone|deploy\.sh/.test(text), "nothing is fetched from another site");
   expect(text.includes("sudo systemctl disable --now lora-gateway"), "how to stop it for good is shown");
-
-  // Broker settings land in pi_config.json.
-  await page.getByRole("textbox", { name: "MQTT broker" }).fill("mqtt.example.org");
-  await page.getByRole("spinbutton", { name: "Broker port" }).fill("1884");
-  await page.getByLabel("Gateway name").fill("ridge-pi");
-  text = await pre();
-  const cfg = /cat > pi_config\.json <<'EOF'\n([\s\S]*?)\nEOF/.exec(text)?.[1];
-  const parsed = cfg ? JSON.parse(cfg) : null;
-  expect(parsed?.mqtt.broker_ip === "mqtt.example.org" && parsed.mqtt.broker_port === 1884 && parsed.radio.edge_id === "ridge-pi", "pi_config.json carries their broker, port and gateway name");
+  expect((await page.getByText("New API key").first().count()) > 0, "the guide says to copy the station key");
 
   // Unsafe input is refused and never shown in a command.
   await page.getByLabel("Pi username").fill("x;rm -rf ~");
   await page.getByRole("alert").waitFor();
   text = await pre();
-  expect(!text.includes("rm -rf") && text.includes("ssh ncar@"), "an unsafe username is flagged and never reaches a command");
+  expect(!text.includes("rm -rf") && text.includes("ssh pi@"), "an unsafe username is flagged and never reaches a command");
   await page.getByLabel("Pi username").fill("pouya");
 
   // Progress is remembered.
   await page.getByRole("button", { name: "Mark step 1 done" }).click();
   await page.reload();
-  await page.getByText(/1 of 9 steps ticked/).waitFor({ timeout: 15000 });
+  await page.getByText(/1 of 7 steps ticked/).waitFor({ timeout: 15000 });
   ok("ticked steps are remembered");
   await page.screenshot({ path: "screenshots/platform-pi-guide.png", fullPage: true });
 

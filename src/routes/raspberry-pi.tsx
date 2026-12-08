@@ -6,24 +6,17 @@ import { BonnetFigure, Figure, ImagerFigure, OverviewFigure, TerminalFigure } fr
 import { CopyBlock, btnGhost } from "@/components/platform-ui";
 import {
   DEFAULTS,
-  DEPLOY_EXPLAINED,
+  INSTALL_EXPLAINED,
   LOGS,
-  REPO_TREE,
   RESTART,
-  RUN,
   SERVICE,
   STATUS,
   STOP_FOR_GOOD,
   STOP_NOW,
-  UPDATE,
-  adaptCommand,
-  cloneCommands,
-  codeDir,
+  installCommand,
   sshCommand,
-  validBroker,
   validHost,
   validUser,
-  writeConfigCommand,
   type PiInput,
 } from "@/lib/pi/commands.ts";
 import { buildPlan, needsRaspberryPi } from "@/lib/wizard/plan";
@@ -99,15 +92,11 @@ function Guide({ stations }: { stations: number }) {
   const errors = {
     user: validUser(input.user) ? null : "Lowercase letters, digits, - and _ only, starting with a letter",
     hostname: validHost(input.hostname) ? null : "Letters, digits and - only",
-    broker: validBroker(input.broker) ? null : "A host name or IP address, no spaces",
-    port: Number.isInteger(input.port) && input.port > 0 && input.port < 65536 ? null : "1 to 65535",
-    topic: /^[\w/{}.-]+$/.test(input.topic) && input.topic.includes("{station_id}") ? null : "Keep {station_id} in the topic",
-    edgeId: /^[\w.-]{1,40}$/.test(input.edgeId) ? null : "Letters, digits, . - _ only",
   };
   const valid = Object.values(errors).every((e) => !e);
   // Never put unchecked text into a command someone will paste into a terminal.
   const safe: PiInput = valid ? input : DEFAULTS;
-  const adapt = adaptCommand(safe);
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
   const set = <K extends keyof PiInput>(k: K, v: PiInput[K]) => setInput((cur) => ({ ...cur, [k]: v }));
   const tick = (id: string) => setDone((d) => ({ ...d, [id]: !d[id] }));
 
@@ -166,70 +155,38 @@ function Guide({ stations }: { stations: number }) {
       commands: [{ label: "On your computer", text: sshCommand(safe) }],
     },
     {
-      id: "code",
-      title: "Get the gateway code into the right folder",
+      id: "key",
+      title: "Register the station and copy its API key",
       body: (
         <>
           <p>
-            Everything below runs on the Pi. This downloads NCAR's code to{" "}
-            <code>{codeDir(safe.user)}</code>. That exact folder matters: the service looks for it there.
+            Sign in on this site and register the station the radio is for (Flash or My system: give it a name and a place). Open the
+            station's page and press <strong>New API key</strong>. Copy the key it shows: it is shown once. This key is how the Pi
+            proves to the site which station the readings belong to, the same way the Wi-Fi board does. There is no broker, no
+            account to ask for and no id to enter.
           </p>
           <p className="mt-2 text-sm text-muted">
-            The files are in the <code>edge-servers</code> folder of the{" "}
-            <a className="text-kelp underline underline-offset-4" href={REPO_TREE}>
-              mesonet-siparcs25
-            </a>{" "}
-            repository: <code>pi_lora.py</code> (the gateway), <code>pi_config.json</code>, <code>setup_and_run.sh</code>,{" "}
-            <code>lora-gateway.service</code>, <code>deploy.sh</code> and <code>verify.sh</code>.
+            One Pi sends everything it hears from your radio stations to this one station. Keep the key private, and make a new one
+            on the station's page if it ever gets out.
           </p>
         </>
       ),
-      commands: [{ label: "On the Pi", text: cloneCommands(safe) }],
     },
     {
-      id: "adapt",
-      title: "Point the scripts at your account",
-      body: adapt ? (
-        <p>
-          NCAR's scripts assume the account is called <code>ncar</code>. Yours is <code>{safe.user}</code>, so this one command
-          changes the folder and user in the three files that mention it. Skip it and the service will fail to start.
-        </p>
-      ) : (
-        <p>
-          Your account is <code>ncar</code>, the one the scripts were written for, so there is nothing to change. Go to the next
-          step.
-        </p>
-      ),
-      commands: adapt ? [{ label: "On the Pi, inside edge-servers", text: adapt }] : [],
-    },
-    {
-      id: "config",
-      title: "Say where the readings should go",
+      id: "install",
+      title: "Install the gateway with one command",
       body: (
         <>
           <p>
-            <code>pi_config.json</code> tells the gateway which MQTT broker to forward every station's readings to, and gives this
-            Pi a name. The values in the box above are written into it. The default broker is NCAR's.
+            Run this on the Pi. It downloads the gateway from this site, sets it up for your account, and installs it as a{" "}
+            <strong>service</strong>: it starts by itself every time the Pi powers on, and again 30 seconds after any crash, until you
+            stop it on purpose. The first start also turns on the Pi's radio and screen interfaces and installs what the code needs,
+            which takes a few minutes.
           </p>
-          <p className="mt-2 rounded-xl border border-line bg-paper p-3 text-sm text-muted">
-            This gateway publishes each reading as JSON to <code>{safe.topic.replace("{station_id}", "<station>")}</code> on that
-            broker. When that broker is this site's own (or any broker the site's bridge listens to), enter the gateway's station id on
-            the station's page and its readings show up there. With the NCAR default broker they reach NCAR's own services.
-          </p>
-        </>
-      ),
-      commands: [{ label: "On the Pi, inside edge-servers", text: writeConfigCommand(safe) }],
-    },
-    {
-      id: "run",
-      title: "Start it, and keep it running forever",
-      body: (
-        <>
-          <p>
-            One command installs the gateway as a <strong>service</strong>. That is what makes <code>pi_lora.py</code> start by
-            itself every time the Pi powers on, and start again 30 seconds after any crash. It keeps going until you stop it on
-            purpose. The first start also turns on the Pi's radio and screen interfaces and installs what the code needs, which
-            takes a few minutes.
+          <p className="mt-2">
+            It asks two things: a <strong>name for this Pi</strong> (anything, such as <code>roof-pi</code>) and the{" "}
+            <strong>station API key</strong> you just copied. Nothing is shown as you type the key, and it is kept in a file only the
+            Pi's administrator account can read.
           </p>
           <p className="mt-2 text-sm text-muted">
             If it complains about SPI or I²C on the very first start, reboot the Pi once with <code>sudo reboot</code>. The service
@@ -238,15 +195,15 @@ function Guide({ stations }: { stations: number }) {
         </>
       ),
       commands: [
-        { label: "On the Pi, inside edge-servers", text: RUN },
-        { label: "What that does (you do not need to type this)", text: DEPLOY_EXPLAINED },
+        { label: "On the Pi", text: installCommand(origin) },
+        { label: "What that does (you do not need to type this)", text: INSTALL_EXPLAINED },
       ],
     },
     {
       id: "verify",
       title: "Check that it works, then prove it survives a restart",
       figure: (
-        <Figure title="A healthy gateway" caption="Active (running), the screen and radio found, connected to the broker, and each packet forwarded.">
+        <Figure title="A healthy gateway" caption="Active (running), the screen and radio found, sending over HTTPS, and each packet forwarded.">
           <TerminalFigure user={safe.user} hostname={safe.hostname} />
         </Figure>
       ),
@@ -268,15 +225,16 @@ function Guide({ stations }: { stations: number }) {
       body: (
         <p>
           It runs until you tell it otherwise. <em>Stop</em> pauses it until the next reboot. <em>Disable</em> removes it from
-          startup for good, so it stays off after reboots too.
+          startup for good, so it stays off after reboots too. To get newer code from this site, run the install command again: it
+          keeps your name and login.
         </p>
       ),
       commands: [
         { label: "Stop it for now", text: STOP_NOW },
         { label: "Stop it for good (also off after reboot)", text: STOP_FOR_GOOD },
         { label: "Start it again later", text: `sudo systemctl enable --now ${SERVICE}` },
-        { label: "Restart after changing pi_config.json", text: RESTART },
-        { label: "Get newer code from NCAR, then restart (inside edge-servers)", text: UPDATE },
+        { label: "Restart it", text: RESTART },
+        { label: "Update it", text: installCommand(origin) },
       ],
     },
   ];
@@ -293,7 +251,7 @@ function Guide({ stations }: { stations: number }) {
         hears them and passes their readings on over the internet. About 30 minutes, most of it waiting.
       </p>
       <div className="mt-6">
-        <Figure title="How the pieces connect" caption="Stations send short radio messages. The Pi hears them and forwards each one to an MQTT broker.">
+        <Figure title="How the pieces connect" caption="Stations send short radio messages. The Pi hears them and forwards each one to this site over the internet.">
           <OverviewFigure />
         </Figure>
       </div>
@@ -310,27 +268,12 @@ function Guide({ stations }: { stations: number }) {
           <Field label="Pi hostname" error={errors.hostname}>
             <input value={input.hostname} onChange={(e) => set("hostname", e.target.value.trim())} className="min-h-11 w-full rounded-xl border border-line bg-paper px-3" />
           </Field>
-          <Field label="Gateway name" help="shown in messages" error={errors.edgeId}>
-            <input value={input.edgeId} onChange={(e) => set("edgeId", e.target.value.trim())} className="min-h-11 w-full rounded-xl border border-line bg-paper px-3" />
-          </Field>
-          <Field label="MQTT broker" error={errors.broker}>
-            <input value={input.broker} onChange={(e) => set("broker", e.target.value.trim())} className="min-h-11 w-full rounded-xl border border-line bg-paper px-3" />
-          </Field>
-          <Field label="Broker port" error={errors.port}>
-            <input type="number" value={input.port} onChange={(e) => set("port", Number(e.target.value))} className="min-h-11 w-full rounded-xl border border-line bg-paper px-3" />
-          </Field>
-          <Field label="Topic" error={errors.topic}>
-            <input value={input.topic} onChange={(e) => set("topic", e.target.value.trim())} className="min-h-11 w-full rounded-xl border border-line bg-paper px-3" />
-          </Field>
         </div>
         {!valid ? (
           <p role="alert" className="mt-3 text-sm text-copper">
             Fix the highlighted boxes. Until then the commands below use the standard values, so nothing unsafe is shown.
           </p>
         ) : null}
-        <button type="button" className="mt-3 text-sm text-kelp underline underline-offset-4 transition-colors duration-150 hover:text-kelp-deep" onClick={() => setInput(DEFAULTS)}>
-          Reset to NCAR's defaults
-        </button>
       </section>
 
       <p className="mt-8 text-sm text-muted" aria-live="polite">
@@ -366,10 +309,10 @@ function Guide({ stations }: { stations: number }) {
         <h2 className="font-display text-xl">If something is off</h2>
         <dl className="mt-3 grid gap-3 text-sm">
           {[
-            ["The service says failed or keeps restarting", `Run ${LOGS} and read the last lines. A wrong username in step 5 and a missing bonnet are the usual causes. It retries every 30 seconds, so fix the cause and wait.`],
-            ["“No such file” for the folder", `The code must be at ${codeDir(safe.user)}. Re-do step 4 as the same user you set in Imager.`],
+            ["The service says failed or keeps restarting", `Run ${LOGS} and read the last lines. A missing bonnet is the usual cause. It retries every 30 seconds, so fix the cause and wait.`],
+            ["The install command stops with a message", "Read the last line it printed. A name or password with a space or quote in it is refused; ask for a login without those. Run the command again after fixing it."],
             ["Nothing arrives from the stations", "Check the antenna is on, the stations are powered and set to the same radio frequency (915 MHz), and that a station is within a few hundred metres to start."],
-            ["MQTT connection failed", `The Pi must reach ${safe.broker}:${safe.port}. Test with a ping, or ask whoever runs the broker if it needs a login.`],
+            ["The log says the site does not accept the API key, or the readings never show", "The key is wrong, or it was replaced (making a new key on the station's page stops the old one). Make a new key there, then delete /etc/lora-gateway.env with sudo and run the install command again to enter it."],
           ].map(([q, a]) => (
             <div key={q}>
               <dt className="font-medium">{q}</dt>
