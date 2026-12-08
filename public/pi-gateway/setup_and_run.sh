@@ -25,7 +25,7 @@ if [ ! -d "$VENV_DIR" ]; then
         python3-venv \
         python3-dev \
         i2c-tools \
-        libatlas-base-dev
+        build-essential
 
     echo -e "${GREEN}[3/4] Creating virtual environment...${NC}"
     python3 -m venv "$VENV_DIR"
