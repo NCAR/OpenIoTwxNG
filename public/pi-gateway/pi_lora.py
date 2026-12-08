@@ -9,6 +9,7 @@ from paho.mqtt.client import CallbackAPIVersion
 from mqtt_setup import build_client, mqtt_options
 from http_forward import http_options, post_message, site_reachable
 import json
+import queue
 import time
 import random
 from datetime import datetime, timezone
@@ -215,6 +216,8 @@ class HttpGatewayClient(MQTTClientWrapper):
         self.http = http_options(config.get('http', {}))
         super().__init__(config)
         self.connected = True
+        self.outbox = queue.Queue()
+        Thread(target=self._sender, daemon=True).start()
 
     def initialize_client(self):
         print(f"[info]: Readings will be sent over HTTPS to {self.http['url']}")
@@ -231,10 +234,26 @@ class HttpGatewayClient(MQTTClientWrapper):
         pass
 
     def forward(self, station_id, message):
-        ok, text = post_message(self.http, station_id, message)
-        if not ok and text.startswith("could not reach"):
-            self.connected = False
-        return ok, text
+        """Hand the reading to a background sender and go straight back to listening.
+
+        A station sends the readings of one sensor (the air-quality one sends twelve) in a quick burst. Sending each one to the site
+        before listening again, which can take a second, made the gateway deaf to most of the burst. Now the radio only listens, and
+        this queue is emptied by a separate thread."""
+        if self.outbox.qsize() >= 500:
+            return False, "the send queue is full (the site is too slow or unreachable)"
+        self.outbox.put((station_id, message))
+        return True, "queued for the site"
+
+    def _sender(self):
+        while True:
+            station_id, message = self.outbox.get()
+            ok, text = post_message(self.http, station_id, message)
+            if not ok and text.startswith("could not reach"):
+                self.connected = False
+            elif not ok and "slow down" in text:
+                time.sleep(2)
+                ok, text = post_message(self.http, station_id, message)
+            print(f"[info]: Sent to the site for {station_id}: {text}" if ok else f"[error]: Failed to send for {station_id}: {text}")
 
 
 def map_packet_fields(packet_data):
