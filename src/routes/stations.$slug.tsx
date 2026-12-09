@@ -474,10 +474,10 @@ function NcarPanel({ station, onChange }: { station: StationData; onChange: (on:
         <>
           <p className="mt-1 text-sm text-muted">
             This station is part of the network{station.ncar_joined_at ? ` since ${new Date(station.ncar_joined_at).toLocaleDateString()}` : ""}. Its
-            readings are shared openly on the network map and with the research hub. You can leave at any time; data already shared stays shared.
+            readings are shared openly on the network map and with the research hub. You can leave at any time. Leaving also makes the station private again; data already shared stays shared.
           </p>
           <button className={`${btnGhost} mt-3`} onClick={async () => {
-              if (await confirmDialog({ title: "Leave the NCAR network?", message: "The station stays public until you make it private, and data already shared stays shared.", confirmLabel: "Leave network" })) onChange(false);
+              if (await confirmDialog({ title: "Leave the NCAR network?", message: "The station becomes private again, so its page and any link to it stop working for others. Data already shared stays shared.", confirmLabel: "Leave network" })) onChange(false);
             }}>
             Leave the network
           </button>
@@ -485,7 +485,7 @@ function NcarPanel({ station, onChange }: { station: StationData; onChange: (on:
       ) : (
         <>
           <p className="mt-1 text-sm text-muted">
-            Want this station to be part of the NCAR research? Joining shares its readings and position openly (it also makes the station public) so
+            Want this station to be part of the NCAR research? Joining shares its readings and position openly (it also makes the station public; leaving makes it private again) so
             researchers can use them next to the other stations.
           </p>
           <button className={`${btnPrimary} mt-3`} disabled={!placed} onClick={() => onChange(true)}>

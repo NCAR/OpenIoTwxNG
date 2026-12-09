@@ -383,7 +383,7 @@ export async function updateStation(
     `update stations set
        name = coalesce($3, name),
        description = coalesce($4, description),
-       is_public = case when $13::bool then true else coalesce($5, is_public) end,
+       is_public = case when $13::bool then true when $13::bool = false then coalesce($5, false) else coalesce($5, is_public) end,
        ncar_joined_at = case when $13::bool and not ncar_network then now() when $13::bool = false then null else ncar_joined_at end,
        ncar_network = coalesce($13::bool, ncar_network),
        gateway_id = case when $14::bool then nullif($15, '') else gateway_id end,
