@@ -178,13 +178,22 @@ export function MultiChart({
   // Per variable: its real range inside the window, rounded to tidy axis numbers.
   const scales = useMemo(() => {
     const out: Record<string, { ticks: number[]; lo: number; hi: number }> = {};
+    // Variables with the same unit (e.g. three air temperatures in °C) share ONE range, so a higher value is always drawn higher.
+    const groupOf = (k: string) => metricInfo(k).unit || `own:${k}`;
+    const range: Record<string, { lo: number; hi: number }> = {};
     for (const k of order) {
       const inside = (rows[k] ?? []).filter((r) => r.x >= v0 - (v1 - v0) * 0.02 && r.x <= v1 + (v1 - v0) * 0.02);
       const vals = inside.length ? inside : rows[k] ?? [];
-      let lo = Math.min(...vals.map((r) => r.min));
-      let hi = Math.max(...vals.map((r) => r.max));
-      if (!isFinite(lo)) { lo = 0; hi = 1; }
-      const t = niceTicks(lo, hi);
+      const lo = Math.min(...vals.map((r) => r.min));
+      const hi = Math.max(...vals.map((r) => r.max));
+      if (!isFinite(lo) || !isFinite(hi)) continue;
+      const g = groupOf(k);
+      const cur = range[g];
+      range[g] = cur ? { lo: Math.min(cur.lo, lo), hi: Math.max(cur.hi, hi) } : { lo, hi };
+    }
+    for (const k of order) {
+      const r = range[groupOf(k)] ?? { lo: 0, hi: 1 };
+      const t = niceTicks(r.lo, r.hi);
       out[k] = { ticks: t, lo: t[0], hi: t[t.length - 1] };
     }
     return out;
@@ -250,7 +259,7 @@ export function MultiChart({
           const s = scales[k];
           const y = yOf(k);
           const dim = !solo && focusKey !== k;
-          // In the overlay every variable is drawn on its own tidy range top to bottom, so shapes compare; the left numbers are the focused one's.
+          // Same-unit variables share one range (so heights are comparable); different units each get their own range, and the left numbers are the focused one's.
           return (
             <g key={k} opacity={dim ? 0.85 : 1}>
               {solo || focusKey === k ? (
