@@ -49,7 +49,7 @@ export function buildJob({ name, commit, image }) {
           containers: [
             {
               name: "build",
-              image: "gcr.io/kaniko-project/executor:v1.23.2",
+              image: "gcr.io/kaniko-project/executor:v1.24.0",
               args: ["--context=dir:///workspace", "--dockerfile=Dockerfile", `--destination=${image}`, "--cache=false", "--snapshot-mode=redo"],
               resources: { requests: { cpu: "1", memory: "2Gi" }, limits: { memory: "6Gi" } },
               volumeMounts: [
