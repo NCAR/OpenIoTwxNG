@@ -1839,7 +1839,13 @@ bool tmp117_measure_transmit() {
   }
   Serial.println(F("[debug]: Enter tmp117_measure_transmit"));
   sensors_event_t temp;
-  tmp117.getEvent(&temp);
+  bool read_ok = tmp117.getEvent(&temp);
+  // A dead bus reads back all ones, which decodes to -0.0078125 C. Never send that (or other nonsense) as a measurement.
+  if (!read_ok || !isfinite(temp.temperature) || temp.temperature < -55.0f || temp.temperature > 150.0f ||
+      fabsf(temp.temperature + 0.0078125f) < 0.0005f) {
+    Serial.println(F("[warn]: TMP117 read invalid, not sending"));
+    return false;
+  }
   String timestamp = get_gps_timestamp();
   JsonDocument doc;
   char packet[144];
@@ -2274,6 +2280,124 @@ void rg15_reset_counters(bool acc_only) {
 }
 
 // --- Setup and Loop ---
+// ---------------------------------------------------------------------------
+// I2C health: if the shared sensor bus stops answering (a glitch, a cold battery, a loose or damp
+// wire), clear it, restart the sensors, and as a last resort reboot the board, instead of sending
+// garbage or staying silent forever.
+// ---------------------------------------------------------------------------
+#ifndef PIN_WIRE0_SDA
+#define PIN_WIRE0_SDA 24
+#endif
+#ifndef PIN_WIRE0_SCL
+#define PIN_WIRE0_SCL 25
+#endif
+
+bool i2c_cycle_ok = true;          // false for a cycle whose I2C sensors must not be read
+uint32_t i2c_recoveries = 0;       // how many times the bus had to be recovered since boot
+uint8_t i2c_bad_cycles = 0;        // consecutive cycles the bus stayed dead after recovery
+
+static bool i2c_probe(uint8_t addr) {
+  Wire.beginTransmission(addr);
+  return Wire.endTransmission() == 0;
+}
+
+// True when every I2C sensor that was found at boot still answers.
+static bool i2c_devices_answer() {
+  if (si7021_connected && !i2c_probe(0x40)) return false;
+  if (tmp117_connected && !i2c_probe(0x48)) return false;
+  if (bme680_1_connected && !i2c_probe(0x77)) return false;
+  if (bme680_2_connected && !i2c_probe(0x76)) return false;
+  if (ltr390_connected && !i2c_probe(0x53)) return false;
+  if (scd40_connected && !i2c_probe(0x62)) return false;
+  if (pm25aqi_connected && !i2c_probe(0x12)) return false;
+  return true;
+}
+
+// Standard I2C bus-clear: up to 9 clock pulses free a slave that is holding SDA low, then a STOP.
+static void i2c_bus_clear() {
+  Wire.end();
+  pinMode(PIN_WIRE0_SDA, INPUT_PULLUP);
+  pinMode(PIN_WIRE0_SCL, INPUT_PULLUP);
+  delayMicroseconds(20);
+  for (int i = 0; i < 9 && digitalRead(PIN_WIRE0_SDA) == LOW; i++) {
+    pinMode(PIN_WIRE0_SCL, OUTPUT);
+    digitalWrite(PIN_WIRE0_SCL, LOW);
+    delayMicroseconds(10);
+    pinMode(PIN_WIRE0_SCL, INPUT_PULLUP);
+    delayMicroseconds(10);
+  }
+  pinMode(PIN_WIRE0_SDA, OUTPUT);
+  digitalWrite(PIN_WIRE0_SDA, LOW);
+  delayMicroseconds(10);
+  pinMode(PIN_WIRE0_SDA, INPUT_PULLUP);
+  delayMicroseconds(10);
+  Wire.begin();
+}
+
+static void i2c_reinit_sensors() {
+  if (tmp117_connected) { tmp117.begin(); rp2040.wdt_reset(); }
+  if (bme680_1_connected && bme680_1.begin(0x77)) {
+    bme680_1.setTemperatureOversampling(BME680_OS_8X);
+    bme680_1.setHumidityOversampling(BME680_OS_2X);
+    bme680_1.setPressureOversampling(BME680_OS_4X);
+    bme680_1.setIIRFilterSize(BME680_FILTER_SIZE_3);
+    bme680_1.setGasHeater(320, 150);
+  }
+  rp2040.wdt_reset();
+  if (bme680_2_connected && bme680_2.begin(0x76)) {
+    bme680_2.setTemperatureOversampling(BME680_OS_8X);
+    bme680_2.setHumidityOversampling(BME680_OS_2X);
+    bme680_2.setPressureOversampling(BME680_OS_4X);
+    bme680_2.setIIRFilterSize(BME680_FILTER_SIZE_3);
+    bme680_2.setGasHeater(320, 150);
+  }
+  rp2040.wdt_reset();
+  if (pm25aqi_connected) { pm25aqi.begin_I2C(); rp2040.wdt_reset(); }
+  if (scd40_connected) { scd40.begin(); rp2040.wdt_reset(); }
+}
+
+// Called once per sensor cycle. Returns true when the bus is healthy (possibly after a recovery).
+static bool i2c_check_and_recover() {
+  if (i2c_devices_answer()) { i2c_bad_cycles = 0; return true; }
+  Serial.println(F("[warn]: I2C bus not answering, clearing the bus and restarting the sensors"));
+  i2c_recoveries++;
+  rp2040.wdt_reset();
+  i2c_bus_clear();
+  delay(100);
+  rp2040.wdt_reset();
+  i2c_reinit_sensors();
+  rp2040.wdt_reset();
+  if (i2c_devices_answer()) {
+    i2c_bad_cycles = 0;
+    Serial.println(F("[info]: I2C bus recovered"));
+    return true;
+  }
+  if (++i2c_bad_cycles >= 3) {
+    Serial.println(F("[error]: I2C bus still dead after 3 cycles, rebooting"));
+    Serial.flush();
+    delay(100);
+    rp2040.reboot();
+  }
+  Serial.println(F("[error]: I2C bus still dead, skipping I2C sensors this cycle"));
+  return false;
+}
+
+// Two small health readings so the website shows what happened: minutes since boot and bus recoveries.
+static void diag_transmit() {
+  if (!has_pi_path) return;
+  String timestamp = get_gps_timestamp();
+  const char* names[] = {"uptime_min", "i2c_recoveries"};
+  float values[] = {(float)(millis() / 60000UL), (float)i2c_recoveries};
+  for (int i = 0; i < 2; i++) {
+    JsonDocument doc;
+    char packet[144];
+    doc["t"] = "F";
+    add_common_json_fields(doc, timestamp, "station", names[i], values[i], "i2");
+    if (serializeJson(doc, packet, sizeof(packet)) >= sizeof(packet)) continue;
+    rfm95_send(packet);
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   while (!Serial && millis() < 10000);
@@ -2485,26 +2609,28 @@ void loop() {
   bme680_1_fresh = false;
   bme680_2_fresh = false;
 
+  i2c_cycle_ok = i2c_check_and_recover();
+
   bool transmit_ok;
   Serial.print(F("[info]: Transmitting sensors: "));
   Serial.print(F("Si7021 "));
-  if (si7021_connected && (transmit_ok = si7021_measure_transmit())) start_blink_led();
+  if (i2c_cycle_ok && si7021_connected && (transmit_ok = si7021_measure_transmit())) start_blink_led();
   rp2040.wdt_reset();
 
   Serial.print(F("BME680 "));
-  if ((bme680_1_connected || bme680_2_connected) && (transmit_ok = bme680_measure_transmit())) start_blink_led();
+  if (i2c_cycle_ok && (bme680_1_connected || bme680_2_connected) && (transmit_ok = bme680_measure_transmit())) start_blink_led();
   rp2040.wdt_reset();
 
   Serial.print(F("TMP117 "));
-  if (tmp117_connected && (transmit_ok = tmp117_measure_transmit())) start_blink_led();
+  if (i2c_cycle_ok && tmp117_connected && (transmit_ok = tmp117_measure_transmit())) start_blink_led();
   rp2040.wdt_reset();
 
   Serial.print(F("LTR390 "));
-  if (ltr390_connected && (transmit_ok = ltr390_measure_transmit())) start_blink_led();
+  if (i2c_cycle_ok && ltr390_connected && (transmit_ok = ltr390_measure_transmit())) start_blink_led();
   rp2040.wdt_reset();
 
   Serial.print(F("PM25AQI "));
-  if (pm25aqi_connected && (transmit_ok = pm25aqi_measure_transmit())) start_blink_led();
+  if (i2c_cycle_ok && pm25aqi_connected && (transmit_ok = pm25aqi_measure_transmit())) start_blink_led();
   rp2040.wdt_reset();
 
   Serial.print(F("PA1010D "));
@@ -2512,7 +2638,7 @@ void loop() {
   rp2040.wdt_reset();
 
   Serial.print(F("SCD40 "));
-  if (scd40_connected && (transmit_ok = scd40_measure_transmit())) start_blink_led();
+  if (i2c_cycle_ok && scd40_connected && (transmit_ok = scd40_measure_transmit())) start_blink_led();
   rp2040.wdt_reset();
 
   Serial.print(F("RG15 "));
@@ -2528,7 +2654,10 @@ void loop() {
   rp2040.wdt_reset();
 
   Serial.print(F("MRT "));
-  if ((bme680_1_connected && bme680_2_connected) && (transmit_ok = mrt_measure_transmit())) start_blink_led();
+  if (i2c_cycle_ok && (bme680_1_connected && bme680_2_connected) && (transmit_ok = mrt_measure_transmit())) start_blink_led();
+  rp2040.wdt_reset();
+
+  diag_transmit();
   rp2040.wdt_reset();
 
   if (!(si7021_connected || bme680_1_connected || bme680_2_connected || tmp117_connected || ltr390_connected ||
