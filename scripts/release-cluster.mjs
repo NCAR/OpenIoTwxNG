@@ -50,22 +50,33 @@ export function buildJob({ name, commit, image }) {
             {
               name: "build",
               image: "gcr.io/kaniko-project/executor:v1.24.0",
-              args: ["--context=dir:///workspace", "--dockerfile=Dockerfile", `--destination=${image}`, "--cache=false", "--snapshot-mode=redo"],
+              args: ["--context=dir:///workspace", "--dockerfile=Dockerfile", `--destination=${image}`, "--cache=false", "--snapshot-mode=redo", `--registry-certificate=${REGISTRY}=/registry-ca/ca.crt`],
               resources: { requests: { cpu: "1", memory: "2Gi" }, limits: { memory: "6Gi" } },
               volumeMounts: [
                 { name: "workspace", mountPath: "/workspace" },
                 { name: "push", mountPath: "/kaniko/.docker" },
+                { name: "registry-ca", mountPath: "/registry-ca" },
               ],
             },
           ],
           volumes: [
             { name: "workspace", emptyDir: {} },
             { name: "push", secret: { secretName: SECRET, items: [{ key: ".dockerconfigjson", path: "config.json" }] } },
+            { name: "registry-ca", configMap: { name: "registry-ca" } },
           ],
         },
       },
     },
   };
+}
+
+/**
+ * The registry's issuing certificate authority (SSL.com OV TLS Issuing RSA CA 1, public, valid to 2032), kept in scripts/registry-ca.pem.
+ * The build image's own list of authorities is old and does not trust the registry's certificate (issued 2026-12-10), so the job is told to
+ * trust this one certificate for this one registry. Checking stays on.
+ */
+export function registryCaMap(pem) {
+  return { apiVersion: "v1", kind: "ConfigMap", metadata: { name: "registry-ca", namespace: NS }, data: { "ca.crt": pem } };
 }
 
 /** The Kubernetes Secret holding the registry login, from the robot file's two lines. */
@@ -121,6 +132,9 @@ function main() {
   } else if (kube(["get", "secret", SECRET]).status !== 0) {
     fail("no registry login in the cluster yet. Run again with --robot <file> (see the top of this script).");
   }
+
+  const ca = kube(["apply", "-f", "-"], JSON.stringify(registryCaMap(readFileSync(join(root, "scripts", "registry-ca.pem"), "utf8"))));
+  if (ca.status !== 0) fail(`could not store the registry certificate authority: ${ca.stderr.split("\n")[0]}`);
 
   const name = `image-build-${tag}`;
   kube(["delete", "job", name, "--ignore-not-found"]);
