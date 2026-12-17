@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createMailGate } from "./mail-gate.ts";
-import { cleanName, resetMail, safeLink, verificationMail } from "./messages.ts";
+import { cleanName, resetMail, safeLink, teamInviteMail, verificationMail } from "./messages.ts";
 
 const URL_OK = "https://openiotwx.k8s.ucar.edu/api/auth/verify-email?token=abc.def.ghi&callbackURL=%2Faccount%3Fverified%3D1";
 
@@ -90,4 +90,16 @@ describe("an address is sent only a few account emails", () => {
     }
     assert.ok(sent <= 8, `no more than eight in a day (${sent})`);
   });
+});
+
+describe("the team invitation email", () => {
+it("names are escaped, the link is the only secret, and non-web links are refused", () => {
+  const m = teamInviteMail({ inviter: "Ana <b>", team: "Club \"A\"", url: "https://openiotwx.k8s.ucar.edu/join/abc_DEF-123456789012345", days: 14 });
+  assert.ok(!m.subject.includes("Ana") && !m.subject.includes("Club"));
+  assert.match(m.html, /Ana &lt;b&gt;/);
+  assert.ok(!m.html.includes("<b>"));
+  assert.match(m.text, /join\/abc_DEF-123456789012345/);
+  assert.match(m.text, /14 days/);
+  assert.throws(() => teamInviteMail({ team: "x", url: "javascript:alert(1)", days: 14 }));
+});
 });

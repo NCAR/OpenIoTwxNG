@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { getSql } from "@/lib/db";
+import * as T from "@/lib/platform/teams.server";
+import { savePlan } from "@/lib/platform/service.server";
+import { blankAnswers } from "@/lib/wizard/types";
+
+const sql = await getSql();
+for (const [id, email, name] of [["ua", "ana@example.org", "Ana"], ["ub", "ben@example.org", "Ben"], ["uc", "cy@example.org", "Cy"]]) {
+  await sql`insert into profiles (user_id, email, name) values (${id}, ${email}, ${name}) on conflict do nothing`;
+}
+const teams = await T.listTeams("ua", "Ana");
+assert.equal(teams.length, 1); assert.equal(teams[0].personal, true); assert.equal(teams[0].role, "leader");
+assert.equal((await T.listTeams("ua", "Ana")).length, 1, "personal team made once");
+const tid = teams[0].id;
+
+const answers = { ...blankAnswers(), intent: "community" as const, place: "home" as const, link: "wifi" as const, count: 1 as const, measures: ["air" as const] };
+const { id: planId } = await savePlan("ua", { name: "Plan A", configId: null, stationCount: 1, data: { answers, siteName: "Yard" } });
+await T.setPlanTeam("ua", planId, tid);
+
+const inv = await T.createInvite("ua", tid, { email: " Ben@Example.org ", role: "member", skills: ["print", "bogus"], planId });
+assert.equal((await T.previewInvite(inv.token)).status, "ok");
+await assert.rejects(T.acceptInvite("uc", inv.token), /sent to be\*+@example\.org/);
+await assert.rejects(T.createInvite("ub", tid, { email: "x@y.org", role: "member" }), /Only a team leader|not found/);
+const joined = await T.acceptInvite("ub", inv.token);
+assert.equal(joined.teamId, tid); assert.equal(joined.planId, planId);
+assert.equal((await T.previewInvite(inv.token)).status, "used");
+await assert.rejects(T.createInvite("ua", tid, { email: "ben@example.org", role: "member" }), /already in the team/);
+
+const view = await T.getTeam("ub", tid);
+assert.ok(view); assert.equal(view!.role, "member"); assert.equal(view!.invites.length, 0);
+assert.equal(view!.members.find((m) => m.userId === "ua")!.email, null, "members do not see other addresses");
+assert.deepEqual(view!.members.find((m) => m.userId === "ub")!.skills, ["print"]);
+assert.equal(view!.plans.length, 1);
+assert.equal(await T.getTeam("uc", tid), null);
+
+const board = (await T.getBoard("ub", planId))!;
+assert.ok(board.tasks.length > 3, "tasks computed from answers");
+assert.ok(board.tasks.find((t) => t.id === "build-print"));
+assert.equal(await T.getBoard("uc", planId), null);
+await assert.rejects(T.assignTask("ub", planId, "build-print", "ub"), /Only a team leader/);
+await T.claimTask("ub", planId, "build-print");
+await assert.rejects(T.claimTask("ua", planId, "build-print"), /Someone already/);
+await assert.rejects(T.setTaskDone("ub", planId, "part-mcu", true), /Only the person/);
+await T.setTaskDone("ub", planId, "build-print", true);
+await T.assignTask("ua", planId, "part-mcu", "ua");
+await assert.rejects(T.assignTask("ua", planId, "part-mcu", "uc"), /not in this team/);
+await assert.rejects(T.assignTask("ua", planId, "no-such-task", "ua"), /not in this plan/);
+const b2 = (await T.getBoard("ua", planId))!;
+assert.equal(b2.tasks.find((t) => t.id === "build-print")!.done, true);
+assert.equal(b2.tasks.find((t) => t.id === "part-mcu")!.assignee, "ua");
+
+await assert.rejects(T.setMember("ua", tid, "ua", { role: "member" }), /at least one leader/);
+await T.setMember("ua", tid, "ub", { role: "leader" });
+await T.setMember("ua", tid, "ua", { role: "member" });
+await assert.rejects(T.removeMember("ub", tid, "ua"), /made for you/);
+await assert.rejects(T.removeMember("ub", tid, "ub"), /at least one leader/);
+await T.setMember("ub", tid, "ua", { role: "leader" });
+await T.assignTask("ua", planId, "part-base", "ub");
+await T.removeMember("ub", tid, "ub");
+assert.equal((await T.getBoard("ua", planId))!.tasks.find((t) => t.id === "part-base")!.assignee, null);
+assert.equal(await T.getTeam("ub", tid), null);
+await assert.rejects(T.deleteTeam("ua", tid), /made for you/);
+console.log("teams smoke test OK");

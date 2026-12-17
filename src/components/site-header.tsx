@@ -15,6 +15,7 @@ const LINKS = [
   { to: "/community", label: "Community" },
   { to: "/library", label: "Library" },
   { to: "/map", label: "Map" },
+  { to: "/news", label: "News" },
 ] as const;
 
 const WORDMARK = "openiotwx/";
@@ -110,6 +111,16 @@ function AccountNav({ path, stacked = false }: { path: string; stacked?: boolean
         )}
       >
         My system
+      </Link>
+      <Link
+        to="/teams"
+        className={cn(
+          "inline-flex shrink-0 items-center rounded-lg border border-white/20 font-medium text-white transition-colors hover:bg-white/10",
+          stacked ? "min-h-12 px-3 text-base" : "h-9 px-3.5 text-sm",
+          path.startsWith("/teams") && "bg-white/10",
+        )}
+      >
+        Teams
       </Link>
       <button
         type="button"
@@ -275,6 +286,9 @@ export function SiteFooter() {
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           <Link to="/gdex" className="font-mono text-xs text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">
             data-and-gdex
+          </Link>
+          <Link to="/federation" className="font-mono text-xs text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">
+            federation
           </Link>
           <Link to="/contact" className="font-mono text-xs text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">
             contact

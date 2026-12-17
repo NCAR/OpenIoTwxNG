@@ -113,3 +113,36 @@ OpenIoTwx, the open weather station network.
 </div>`,
   };
 }
+
+/**
+ * An invitation to join a team. Names go in escaped and never in the subject; the team name is cleaned like a name. The link is the only
+ * secret in it. Nothing in the message says what the team's plans contain.
+ */
+export function teamInviteMail(i: { inviter?: string | null; team: string; url: string; days: number }): AuthMail {
+  const inviter = cleanName(i.inviter);
+  const team = cleanName(i.team) || "a team";
+  const link = safeLink(i.url);
+  const who = inviter || "Someone";
+  return {
+    subject: "You are invited to a team on OpenIoTwx",
+    text: `Hello,
+
+${who} invited you to join the team "${team}" on OpenIoTwx, to plan and set up a weather station together.
+
+Open this link, sign in (or create an account) with this email address, and you are in. It works once, for ${i.days} days:
+
+${link}
+
+If you were not expecting this, ignore this message. Nothing happens unless the link is opened.
+
+OpenIoTwx, the open weather station network.
+`,
+    html: frame(
+      `<p>Hello,</p>
+<p>${esc(who)} invited you to join the team <strong>${esc(team)}</strong> on OpenIoTwx, to plan and set up a weather station together.</p>
+<p>Use the button, sign in (or create an account) with this email address, and you are in. The link works once, for ${i.days} days.</p>`,
+      link,
+      "Join the team",
+    ).replace("</div>", `<p style="font-size:13px;color:#5b6b69">If you were not expecting this, ignore this message. Nothing happens unless the link is opened.</p>\n</div>`),
+  };
+}

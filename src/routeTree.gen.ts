@@ -18,6 +18,7 @@ import { Route as ChordsRouteImport } from './routes/chords'
 import { Route as CommunityRouteImport } from './routes/community'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DeployRouteImport } from './routes/deploy'
+import { Route as FederationRouteImport } from './routes/federation'
 import { Route as FlashRouteImport } from './routes/flash'
 import { Route as ForecastRouteImport } from './routes/forecast'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
@@ -25,6 +26,7 @@ import { Route as InstrumentsDotjsonRouteImport } from './routes/instruments[.]j
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MapRouteImport } from './routes/map'
+import { Route as NewsRouteImport } from './routes/news'
 import { Route as PlanRouteImport } from './routes/plan'
 import { Route as RaspberryPiRouteImport } from './routes/raspberry-pi'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -40,15 +42,21 @@ import { Route as GdexDatasetDotjsonRouteImport } from './routes/gdex.dataset[.]
 import { Route as GdexManifestDotjsonRouteImport } from './routes/gdex.manifest[.]json'
 import { Route as HubSplatRouteImport } from './routes/hub.$'
 import { Route as InstrumentsFileRouteImport } from './routes/instruments.$file'
+import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as MeasurementsUrl_createRouteImport } from './routes/measurements.url_create'
 import { Route as PIdRouteImport } from './routes/p.$id'
 import { Route as StationsIndexRouteImport } from './routes/stations.index'
 import { Route as StationsSlugRouteImport } from './routes/stations.$slug'
+import { Route as TeamsIndexRouteImport } from './routes/teams.index'
+import { Route as TeamsIdRouteImport } from './routes/teams.$id'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiFederationHubRouteImport } from './routes/api/federation.hub'
 import { Route as ApiFlasherStationRouteImport } from './routes/api/flasher.station'
 import { Route as ApiGdexReleaseRouteImport } from './routes/api/gdex.release'
 import { Route as ApiIngestBulkRouteImport } from './routes/api/ingest.bulk'
 import { Route as ApiIngestGatewayRouteImport } from './routes/api/ingest.gateway'
+import { Route as ApiFederationJobsIdRouteImport } from './routes/api/federation.jobs.$id'
+import { Route as ApiFederationJobsNextRouteImport } from './routes/api/federation.jobs.next'
 import { Route as ApiStationsSlugCsvRouteImport } from './routes/api/stations.$slug.csv'
 import { Route as ApiV1DataFileRouteImport } from './routes/api.v1.data.$file'
 import { Route as GdexReleasesPeriodFileRouteImport } from './routes/gdex.releases.$period.$file'
@@ -98,6 +106,11 @@ const DeployRoute = DeployRouteImport.update({
   path: '/deploy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FederationRoute = FederationRouteImport.update({
+  id: '/federation',
+  path: '/federation',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FlashRoute = FlashRouteImport.update({
   id: '/flash',
   path: '/flash',
@@ -131,6 +144,11 @@ const LoginRoute = LoginRouteImport.update({
 const MapRoute = MapRouteImport.update({
   id: '/map',
   path: '/map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewsRoute = NewsRouteImport.update({
+  id: '/news',
+  path: '/news',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlanRoute = PlanRouteImport.update({
@@ -208,6 +226,11 @@ const InstrumentsFileRoute = InstrumentsFileRouteImport.update({
   path: '/instruments/$file',
   getParentRoute: () => rootRouteImport,
 } as any)
+const JoinTokenRoute = JoinTokenRouteImport.update({
+  id: '/join/$token',
+  path: '/join/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MeasurementsUrl_createRoute = MeasurementsUrl_createRouteImport.update({
   id: '/measurements/url_create',
   path: '/measurements/url_create',
@@ -228,9 +251,24 @@ const StationsSlugRoute = StationsSlugRouteImport.update({
   path: '/stations/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TeamsIndexRoute = TeamsIndexRouteImport.update({
+  id: '/teams/',
+  path: '/teams/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamsIdRoute = TeamsIdRouteImport.update({
+  id: '/teams/$id',
+  path: '/teams/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFederationHubRoute = ApiFederationHubRouteImport.update({
+  id: '/api/federation/hub',
+  path: '/api/federation/hub',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiFlasherStationRoute = ApiFlasherStationRouteImport.update({
@@ -252,6 +290,16 @@ const ApiIngestGatewayRoute = ApiIngestGatewayRouteImport.update({
   id: '/gateway',
   path: '/gateway',
   getParentRoute: () => ApiIngestRoute,
+} as any)
+const ApiFederationJobsIdRoute = ApiFederationJobsIdRouteImport.update({
+  id: '/api/federation/jobs/$id',
+  path: '/api/federation/jobs/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFederationJobsNextRoute = ApiFederationJobsNextRouteImport.update({
+  id: '/api/federation/jobs/next',
+  path: '/api/federation/jobs/next',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiStationsSlugCsvRoute = ApiStationsSlugCsvRouteImport.update({
   id: '/api/stations/$slug/csv',
@@ -279,6 +327,7 @@ export interface FileRoutesByFullPath {
   '/community': typeof CommunityRoute
   '/contact': typeof ContactRoute
   '/deploy': typeof DeployRoute
+  '/federation': typeof FederationRoute
   '/flash': typeof FlashRoute
   '/forecast': typeof ForecastRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -286,6 +335,7 @@ export interface FileRoutesByFullPath {
   '/library': typeof LibraryRoute
   '/login': typeof LoginRoute
   '/map': typeof MapRoute
+  '/news': typeof NewsRoute
   '/plan': typeof PlanRoute
   '/raspberry-pi': typeof RaspberryPiRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -300,16 +350,22 @@ export interface FileRoutesByFullPath {
   '/gdex/manifest.json': typeof GdexManifestDotjsonRoute
   '/hub/$': typeof HubSplatRoute
   '/instruments/$file': typeof InstrumentsFileRoute
+  '/join/$token': typeof JoinTokenRoute
   '/measurements/url_create': typeof MeasurementsUrl_createRoute
   '/p/$id': typeof PIdRoute
   '/stations/$slug': typeof StationsSlugRoute
+  '/teams/$id': typeof TeamsIdRoute
   '/gdex/': typeof GdexIndexRoute
   '/stations/': typeof StationsIndexRoute
+  '/teams/': typeof TeamsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/federation/hub': typeof ApiFederationHubRoute
   '/api/flasher/station': typeof ApiFlasherStationRoute
   '/api/gdex/release': typeof ApiGdexReleaseRoute
   '/api/ingest/bulk': typeof ApiIngestBulkRoute
   '/api/ingest/gateway': typeof ApiIngestGatewayRoute
+  '/api/federation/jobs/$id': typeof ApiFederationJobsIdRoute
+  '/api/federation/jobs/next': typeof ApiFederationJobsNextRoute
   '/api/stations/$slug/csv': typeof ApiStationsSlugCsvRoute
   '/api/v1/data/$file': typeof ApiV1DataFileRoute
   '/gdex/releases/$period/$file': typeof GdexReleasesPeriodFileRoute
@@ -324,6 +380,7 @@ export interface FileRoutesByTo {
   '/community': typeof CommunityRoute
   '/contact': typeof ContactRoute
   '/deploy': typeof DeployRoute
+  '/federation': typeof FederationRoute
   '/flash': typeof FlashRoute
   '/forecast': typeof ForecastRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -331,6 +388,7 @@ export interface FileRoutesByTo {
   '/library': typeof LibraryRoute
   '/login': typeof LoginRoute
   '/map': typeof MapRoute
+  '/news': typeof NewsRoute
   '/plan': typeof PlanRoute
   '/raspberry-pi': typeof RaspberryPiRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -345,16 +403,22 @@ export interface FileRoutesByTo {
   '/gdex/manifest.json': typeof GdexManifestDotjsonRoute
   '/hub/$': typeof HubSplatRoute
   '/instruments/$file': typeof InstrumentsFileRoute
+  '/join/$token': typeof JoinTokenRoute
   '/measurements/url_create': typeof MeasurementsUrl_createRoute
   '/p/$id': typeof PIdRoute
   '/stations/$slug': typeof StationsSlugRoute
+  '/teams/$id': typeof TeamsIdRoute
   '/gdex': typeof GdexIndexRoute
   '/stations': typeof StationsIndexRoute
+  '/teams': typeof TeamsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/federation/hub': typeof ApiFederationHubRoute
   '/api/flasher/station': typeof ApiFlasherStationRoute
   '/api/gdex/release': typeof ApiGdexReleaseRoute
   '/api/ingest/bulk': typeof ApiIngestBulkRoute
   '/api/ingest/gateway': typeof ApiIngestGatewayRoute
+  '/api/federation/jobs/$id': typeof ApiFederationJobsIdRoute
+  '/api/federation/jobs/next': typeof ApiFederationJobsNextRoute
   '/api/stations/$slug/csv': typeof ApiStationsSlugCsvRoute
   '/api/v1/data/$file': typeof ApiV1DataFileRoute
   '/gdex/releases/$period/$file': typeof GdexReleasesPeriodFileRoute
@@ -370,6 +434,7 @@ export interface FileRoutesById {
   '/community': typeof CommunityRoute
   '/contact': typeof ContactRoute
   '/deploy': typeof DeployRoute
+  '/federation': typeof FederationRoute
   '/flash': typeof FlashRoute
   '/forecast': typeof ForecastRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -377,6 +442,7 @@ export interface FileRoutesById {
   '/library': typeof LibraryRoute
   '/login': typeof LoginRoute
   '/map': typeof MapRoute
+  '/news': typeof NewsRoute
   '/plan': typeof PlanRoute
   '/raspberry-pi': typeof RaspberryPiRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -391,16 +457,22 @@ export interface FileRoutesById {
   '/gdex/manifest.json': typeof GdexManifestDotjsonRoute
   '/hub/$': typeof HubSplatRoute
   '/instruments/$file': typeof InstrumentsFileRoute
+  '/join/$token': typeof JoinTokenRoute
   '/measurements/url_create': typeof MeasurementsUrl_createRoute
   '/p/$id': typeof PIdRoute
   '/stations/$slug': typeof StationsSlugRoute
+  '/teams/$id': typeof TeamsIdRoute
   '/gdex/': typeof GdexIndexRoute
   '/stations/': typeof StationsIndexRoute
+  '/teams/': typeof TeamsIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/federation/hub': typeof ApiFederationHubRoute
   '/api/flasher/station': typeof ApiFlasherStationRoute
   '/api/gdex/release': typeof ApiGdexReleaseRoute
   '/api/ingest/bulk': typeof ApiIngestBulkRoute
   '/api/ingest/gateway': typeof ApiIngestGatewayRoute
+  '/api/federation/jobs/$id': typeof ApiFederationJobsIdRoute
+  '/api/federation/jobs/next': typeof ApiFederationJobsNextRoute
   '/api/stations/$slug/csv': typeof ApiStationsSlugCsvRoute
   '/api/v1/data/$file': typeof ApiV1DataFileRoute
   '/gdex/releases/$period/$file': typeof GdexReleasesPeriodFileRoute
@@ -417,6 +489,7 @@ export interface FileRouteTypes {
     | '/community'
     | '/contact'
     | '/deploy'
+    | '/federation'
     | '/flash'
     | '/forecast'
     | '/forgot-password'
@@ -424,6 +497,7 @@ export interface FileRouteTypes {
     | '/library'
     | '/login'
     | '/map'
+    | '/news'
     | '/plan'
     | '/raspberry-pi'
     | '/reset-password'
@@ -438,16 +512,22 @@ export interface FileRouteTypes {
     | '/gdex/manifest.json'
     | '/hub/$'
     | '/instruments/$file'
+    | '/join/$token'
     | '/measurements/url_create'
     | '/p/$id'
     | '/stations/$slug'
+    | '/teams/$id'
     | '/gdex/'
     | '/stations/'
+    | '/teams/'
     | '/api/auth/$'
+    | '/api/federation/hub'
     | '/api/flasher/station'
     | '/api/gdex/release'
     | '/api/ingest/bulk'
     | '/api/ingest/gateway'
+    | '/api/federation/jobs/$id'
+    | '/api/federation/jobs/next'
     | '/api/stations/$slug/csv'
     | '/api/v1/data/$file'
     | '/gdex/releases/$period/$file'
@@ -462,6 +542,7 @@ export interface FileRouteTypes {
     | '/community'
     | '/contact'
     | '/deploy'
+    | '/federation'
     | '/flash'
     | '/forecast'
     | '/forgot-password'
@@ -469,6 +550,7 @@ export interface FileRouteTypes {
     | '/library'
     | '/login'
     | '/map'
+    | '/news'
     | '/plan'
     | '/raspberry-pi'
     | '/reset-password'
@@ -483,16 +565,22 @@ export interface FileRouteTypes {
     | '/gdex/manifest.json'
     | '/hub/$'
     | '/instruments/$file'
+    | '/join/$token'
     | '/measurements/url_create'
     | '/p/$id'
     | '/stations/$slug'
+    | '/teams/$id'
     | '/gdex'
     | '/stations'
+    | '/teams'
     | '/api/auth/$'
+    | '/api/federation/hub'
     | '/api/flasher/station'
     | '/api/gdex/release'
     | '/api/ingest/bulk'
     | '/api/ingest/gateway'
+    | '/api/federation/jobs/$id'
+    | '/api/federation/jobs/next'
     | '/api/stations/$slug/csv'
     | '/api/v1/data/$file'
     | '/gdex/releases/$period/$file'
@@ -507,6 +595,7 @@ export interface FileRouteTypes {
     | '/community'
     | '/contact'
     | '/deploy'
+    | '/federation'
     | '/flash'
     | '/forecast'
     | '/forgot-password'
@@ -514,6 +603,7 @@ export interface FileRouteTypes {
     | '/library'
     | '/login'
     | '/map'
+    | '/news'
     | '/plan'
     | '/raspberry-pi'
     | '/reset-password'
@@ -528,16 +618,22 @@ export interface FileRouteTypes {
     | '/gdex/manifest.json'
     | '/hub/$'
     | '/instruments/$file'
+    | '/join/$token'
     | '/measurements/url_create'
     | '/p/$id'
     | '/stations/$slug'
+    | '/teams/$id'
     | '/gdex/'
     | '/stations/'
+    | '/teams/'
     | '/api/auth/$'
+    | '/api/federation/hub'
     | '/api/flasher/station'
     | '/api/gdex/release'
     | '/api/ingest/bulk'
     | '/api/ingest/gateway'
+    | '/api/federation/jobs/$id'
+    | '/api/federation/jobs/next'
     | '/api/stations/$slug/csv'
     | '/api/v1/data/$file'
     | '/gdex/releases/$period/$file'
@@ -553,6 +649,7 @@ export interface RootRouteChildren {
   CommunityRoute: typeof CommunityRoute
   ContactRoute: typeof ContactRoute
   DeployRoute: typeof DeployRoute
+  FederationRoute: typeof FederationRoute
   FlashRoute: typeof FlashRoute
   ForecastRoute: typeof ForecastRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
@@ -560,6 +657,7 @@ export interface RootRouteChildren {
   LibraryRoute: typeof LibraryRoute
   LoginRoute: typeof LoginRoute
   MapRoute: typeof MapRoute
+  NewsRoute: typeof NewsRoute
   PlanRoute: typeof PlanRoute
   RaspberryPiRoute: typeof RaspberryPiRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -574,14 +672,20 @@ export interface RootRouteChildren {
   GdexManifestDotjsonRoute: typeof GdexManifestDotjsonRoute
   HubSplatRoute: typeof HubSplatRoute
   InstrumentsFileRoute: typeof InstrumentsFileRoute
+  JoinTokenRoute: typeof JoinTokenRoute
   MeasurementsUrl_createRoute: typeof MeasurementsUrl_createRoute
   PIdRoute: typeof PIdRoute
   StationsSlugRoute: typeof StationsSlugRoute
+  TeamsIdRoute: typeof TeamsIdRoute
   GdexIndexRoute: typeof GdexIndexRoute
   StationsIndexRoute: typeof StationsIndexRoute
+  TeamsIndexRoute: typeof TeamsIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiFederationHubRoute: typeof ApiFederationHubRoute
   ApiFlasherStationRoute: typeof ApiFlasherStationRoute
   ApiGdexReleaseRoute: typeof ApiGdexReleaseRoute
+  ApiFederationJobsIdRoute: typeof ApiFederationJobsIdRoute
+  ApiFederationJobsNextRoute: typeof ApiFederationJobsNextRoute
   ApiStationsSlugCsvRoute: typeof ApiStationsSlugCsvRoute
   ApiV1DataFileRoute: typeof ApiV1DataFileRoute
   GdexReleasesPeriodFileRoute: typeof GdexReleasesPeriodFileRoute
@@ -652,6 +756,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeployRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/federation': {
+      id: '/federation'
+      path: '/federation'
+      fullPath: '/federation'
+      preLoaderRoute: typeof FederationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/flash': {
       id: '/flash'
       path: '/flash'
@@ -699,6 +810,13 @@ declare module '@tanstack/react-router' {
       path: '/map'
       fullPath: '/map'
       preLoaderRoute: typeof MapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/news': {
+      id: '/news'
+      path: '/news'
+      fullPath: '/news'
+      preLoaderRoute: typeof NewsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/plan': {
@@ -806,6 +924,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InstrumentsFileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/join/$token': {
+      id: '/join/$token'
+      path: '/join/$token'
+      fullPath: '/join/$token'
+      preLoaderRoute: typeof JoinTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/measurements/url_create': {
       id: '/measurements/url_create'
       path: '/measurements/url_create'
@@ -834,11 +959,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StationsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/teams/': {
+      id: '/teams/'
+      path: '/teams'
+      fullPath: '/teams/'
+      preLoaderRoute: typeof TeamsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/teams/$id': {
+      id: '/teams/$id'
+      path: '/teams/$id'
+      fullPath: '/teams/$id'
+      preLoaderRoute: typeof TeamsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
       fullPath: '/api/auth/$'
       preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/federation/hub': {
+      id: '/api/federation/hub'
+      path: '/api/federation/hub'
+      fullPath: '/api/federation/hub'
+      preLoaderRoute: typeof ApiFederationHubRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/flasher/station': {
@@ -868,6 +1014,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/ingest/gateway'
       preLoaderRoute: typeof ApiIngestGatewayRouteImport
       parentRoute: typeof ApiIngestRoute
+    }
+    '/api/federation/jobs/$id': {
+      id: '/api/federation/jobs/$id'
+      path: '/api/federation/jobs/$id'
+      fullPath: '/api/federation/jobs/$id'
+      preLoaderRoute: typeof ApiFederationJobsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/federation/jobs/next': {
+      id: '/api/federation/jobs/next'
+      path: '/api/federation/jobs/next'
+      fullPath: '/api/federation/jobs/next'
+      preLoaderRoute: typeof ApiFederationJobsNextRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/stations/$slug/csv': {
       id: '/api/stations/$slug/csv'
@@ -917,6 +1077,7 @@ const rootRouteChildren: RootRouteChildren = {
   CommunityRoute: CommunityRoute,
   ContactRoute: ContactRoute,
   DeployRoute: DeployRoute,
+  FederationRoute: FederationRoute,
   FlashRoute: FlashRoute,
   ForecastRoute: ForecastRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
@@ -924,6 +1085,7 @@ const rootRouteChildren: RootRouteChildren = {
   LibraryRoute: LibraryRoute,
   LoginRoute: LoginRoute,
   MapRoute: MapRoute,
+  NewsRoute: NewsRoute,
   PlanRoute: PlanRoute,
   RaspberryPiRoute: RaspberryPiRoute,
   ResetPasswordRoute: ResetPasswordRoute,
@@ -938,14 +1100,20 @@ const rootRouteChildren: RootRouteChildren = {
   GdexManifestDotjsonRoute: GdexManifestDotjsonRoute,
   HubSplatRoute: HubSplatRoute,
   InstrumentsFileRoute: InstrumentsFileRoute,
+  JoinTokenRoute: JoinTokenRoute,
   MeasurementsUrl_createRoute: MeasurementsUrl_createRoute,
   PIdRoute: PIdRoute,
   StationsSlugRoute: StationsSlugRoute,
+  TeamsIdRoute: TeamsIdRoute,
   GdexIndexRoute: GdexIndexRoute,
   StationsIndexRoute: StationsIndexRoute,
+  TeamsIndexRoute: TeamsIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiFederationHubRoute: ApiFederationHubRoute,
   ApiFlasherStationRoute: ApiFlasherStationRoute,
   ApiGdexReleaseRoute: ApiGdexReleaseRoute,
+  ApiFederationJobsIdRoute: ApiFederationJobsIdRoute,
+  ApiFederationJobsNextRoute: ApiFederationJobsNextRoute,
   ApiStationsSlugCsvRoute: ApiStationsSlugCsvRoute,
   ApiV1DataFileRoute: ApiV1DataFileRoute,
   GdexReleasesPeriodFileRoute: GdexReleasesPeriodFileRoute,

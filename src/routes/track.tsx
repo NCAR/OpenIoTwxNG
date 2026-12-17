@@ -9,6 +9,7 @@ import { parseChordsData } from "@/lib/platform/chords-format.ts";
 import { CREDIT_ALIASES, forecastFromObservations, standInForecast, type Pt } from "@/lib/platform/forecast.ts";
 import { ago, useAsync } from "@/lib/platform/hooks";
 import { metricInfo, RANGES, type Range } from "@/lib/platform/metrics";
+import { isStale } from "@/lib/platform/summary";
 import { COMPUTE_PATHS } from "@/lib/place/compute-paths";
 import { useWorkspace } from "@/lib/place/workspace";
 import { cn } from "@/lib/utils";
@@ -93,7 +94,7 @@ function Station({ slug }: { slug: string }) {
                   className={cn("rounded-2xl border bg-card p-3 text-left", k === active ? "border-kelp" : "border-line")}
                 >
                   <p className="text-xs text-muted">{m.label}</p>
-                  <p className="mt-1 font-display text-2xl tabular-nums">
+                  <p className={cn("mt-1 font-display text-2xl tabular-nums", isStale(x.t) && "text-muted/60")} title={isStale(x.t) ? "Last reading is more than 30 minutes old" : undefined}>
                     {Math.round(x.v * 100) / 100}
                     <span className="ml-1 text-sm text-muted">{m.unit}</span>
                   </p>

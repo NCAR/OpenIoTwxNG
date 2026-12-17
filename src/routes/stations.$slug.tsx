@@ -1,4 +1,4 @@
-import { summarize } from "@/lib/platform/summary";
+import { isStale, summarize } from "@/lib/platform/summary";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -110,6 +110,7 @@ function StationPage() {
           {metrics.map(([k, x]) => {
             const m = metricInfo(k);
             const on = chosen.includes(k);
+            const old = isStale(x.t); // not heard for over 30 minutes: shown in grey
             return (
               <button
                 key={k}
@@ -126,7 +127,7 @@ function StationPage() {
               >
                 {on ? <span className="absolute right-3 top-3 h-3 w-3 rounded-full" style={{ background: colorOf(k) }} aria-hidden /> : null}
                 <p className="text-xs text-muted">{m.label}</p>
-                <p className="mt-1 font-display text-2xl tabular-nums">
+                <p className={cn("mt-1 font-display text-2xl tabular-nums", old && "text-muted/60")} title={old ? "Last reading is more than 30 minutes old" : undefined}>
                   {Math.round(x.v * 100) / 100}
                   <span className="ml-1 text-sm text-muted">{m.unit}</span>
                 </p>

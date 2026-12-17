@@ -1,0 +1,343 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
+import { CopyBlock, Notice, RequireUser, btnGhost, btnPrimary } from "@/components/platform-ui";
+import { TeamBoard } from "@/components/team-board";
+import { confirmDialog } from "@/components/confirm-dialog";
+import { ago, useAsync } from "@/lib/platform/hooks";
+import {
+  cancelTeamInvite,
+  deleteMyTeam,
+  inviteToTeam,
+  loosePlans,
+  movePlanToTeam,
+  removeTeamMember,
+  renameMyTeam,
+  teamView,
+  updateTeamMember,
+} from "@/lib/platform/teams-api";
+import { SKILLS, skillLabel } from "@/lib/platform/teams";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/teams/$id")({
+  head: () => ({ meta: [{ title: "Team | OpenIoTwx" }] }),
+  validateSearch: (s: Record<string, unknown>): { plan?: string } => ({ ...(typeof s.plan === "string" && /^[0-9a-f-]{36}$/.test(s.plan) ? { plan: s.plan } : {}) }),
+  component: () => (
+    <RequireUser>
+      <TeamPage />
+    </RequireUser>
+  ),
+});
+
+function TeamPage() {
+  const { id } = Route.useParams();
+  const { plan: planParam } = Route.useSearch();
+  const navigate = useNavigate();
+  const view = useAsync(() => teamView({ data: { id } }), [id], 20000);
+  const loose = useAsync(() => loosePlans(), [id]);
+  const [skills, setSkills] = useState<string[]>([]);
+  const [inviteRole, setInviteRole] = useState<"member" | "leader">("member");
+  const [sent, setSent] = useState<{ email: string; emailed: boolean; link: string | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function act<T>(fn: () => Promise<T>, done?: string): Promise<T | undefined> {
+    try {
+      const r = await fn();
+      if (done) toast.success(done);
+      void view.reload();
+      void loose.reload();
+      return r;
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "That did not work");
+    }
+  }
+
+  if (view.loading && !view.data) return <p className="mx-auto max-w-5xl px-4 py-16 text-muted">Opening the team…</p>;
+  if (!view.data) {
+    return (
+      <main id="content" className="mx-auto max-w-5xl px-4 py-8">
+        <h1 className="font-display text-4xl">Team not found</h1>
+        <p className="mt-3 text-muted">It may have been removed, or you may not be in it. If you were invited, open the link from the email.</p>
+        <Link to="/teams" className={`${btnGhost} mt-6`}>
+          Your teams
+        </Link>
+      </main>
+    );
+  }
+
+  const { team, role, members, invites, plans } = view.data;
+  const leader = role === "leader";
+  const openPlan = plans.find((p) => p.id === planParam) ?? null;
+
+  async function invite(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const email = String(new FormData(form).get("email") ?? "").trim();
+    if (!email) return;
+    setBusy(true);
+    const r = await act(() => inviteToTeam({ data: { id, email, role: inviteRole, skills, planId: openPlan?.id ?? null } }));
+    setBusy(false);
+    if (r) {
+      setSent({ email: r.email, emailed: r.emailed, link: r.link });
+      form.reset();
+      setSkills([]);
+    }
+  }
+
+  return (
+    <main id="content" className="mx-auto max-w-5xl px-4 py-8">
+      <p className="text-sm text-kelp-deep">
+        <Link to="/teams">Teams</Link> /
+      </p>
+      <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
+        <h1 className="font-display text-4xl">{team.name}</h1>
+        <span className="rounded-full border border-line bg-card px-3 py-1 text-sm">{leader ? "You lead this team" : "You are a member"}</span>
+      </div>
+      {view.error ? <div className="mt-3"><Notice>{view.error}</Notice></div> : null}
+
+      <section className="mt-8">
+        <h2 className="font-display text-2xl">People</h2>
+        <ul className="mt-3 grid gap-2">
+          {members.map((m) => (
+            <li key={m.userId} className="rounded-2xl border border-line bg-card p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-medium">
+                    {m.name}
+                    {m.you ? " (you)" : ""}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {m.role === "leader" ? "Leader" : "Member"}
+                    {m.email ? ` · ${m.email}` : ""}
+                    {m.skills.length ? ` · ${m.skills.map(skillLabel).join(", ")}` : ""}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {leader ? (
+                    <select
+                      aria-label={`Role of ${m.name}`}
+                      className="min-h-10 rounded-full border border-line bg-paper px-3 text-sm"
+                      value={m.role}
+                      onChange={(e) => void act(() => updateTeamMember({ data: { id, userId: m.userId, role: e.target.value as "leader" | "member" } }))}
+                    >
+                      <option value="member">Member</option>
+                      <option value="leader">Leader</option>
+                    </select>
+                  ) : null}
+                  {leader || m.you ? (
+                    <button
+                      type="button"
+                      className={btnGhost}
+                      onClick={async () => {
+                        const ok = await confirmDialog({
+                          title: m.you ? "Leave this team?" : `Remove ${m.name}?`,
+                          message: m.you ? "Your own plans leave the team with you, and tasks given to you go back to nobody." : "Their plans leave the team with them, and tasks given to them go back to nobody.",
+                          confirmLabel: m.you ? "Leave" : "Remove",
+                        });
+                        if (!ok) return;
+                        const r = await act(() => removeTeamMember({ data: { id, userId: m.userId } }));
+                        if (r && m.you) void navigate({ to: "/teams" });
+                      }}
+                    >
+                      {m.you ? "Leave" : "Remove"}
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+              {leader ? (
+                <div className="mt-2 flex flex-wrap gap-3">
+                  {SKILLS.map((s) => (
+                    <label key={s.id} className="flex items-center gap-1.5 text-xs text-muted">
+                      <input
+                        type="checkbox"
+                        className="accent-[var(--color-kelp)]"
+                        checked={m.skills.includes(s.id)}
+                        onChange={(e) =>
+                          void act(() =>
+                            updateTeamMember({ data: { id, userId: m.userId, skills: e.target.checked ? [...m.skills, s.id] : m.skills.filter((x) => x !== s.id) } }),
+                          )
+                        }
+                      />
+                      {s.label}
+                    </label>
+                  ))}
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+
+        {leader ? (
+          <div className="mt-5 rounded-2xl border border-line bg-card p-4">
+            <h3 className="font-display text-lg">Invite someone by email</h3>
+            <p className="mt-1 text-sm text-muted">
+              They get an email from OpenIoTwx with a link{openPlan ? ", which opens the plan you have selected below" : ""}. The link works once, for 14 days, and only
+              for an account with that email address.
+            </p>
+            <form onSubmit={invite} className="mt-3 grid gap-3">
+              <div className="flex flex-wrap gap-2">
+                <input
+                  name="email"
+                  type="email"
+                  required
+                  maxLength={254}
+                  placeholder="name@example.org"
+                  aria-label="Email address to invite"
+                  className="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-paper px-4 text-sm"
+                />
+                <select
+                  aria-label="Their role"
+                  className="min-h-11 rounded-full border border-line bg-paper px-3 text-sm"
+                  value={inviteRole}
+                  onChange={(e) => setInviteRole(e.target.value as "member" | "leader")}
+                >
+                  <option value="member">Member</option>
+                  <option value="leader">Leader</option>
+                </select>
+                <button className={btnPrimary} disabled={busy}>
+                  Send invitation
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                {SKILLS.map((s) => (
+                  <label key={s.id} className="flex items-center gap-1.5 text-xs text-muted">
+                    <input
+                      type="checkbox"
+                      className="accent-[var(--color-kelp)]"
+                      checked={skills.includes(s.id)}
+                      onChange={(e) => setSkills(e.target.checked ? [...skills, s.id] : skills.filter((x) => x !== s.id))}
+                    />
+                    {s.label}
+                  </label>
+                ))}
+              </div>
+            </form>
+            {sent ? (
+              <div className="mt-3 text-sm">
+                {sent.emailed ? (
+                  <p>Invitation sent to {sent.email}.</p>
+                ) : (
+                  <>
+                    <p>
+                      This site cannot send email right now, so nothing was sent to {sent.email}. Send them this link yourself. It only works for that email address:
+                    </p>
+                    {sent.link ? <CopyBlock label="Invitation link" text={sent.link} /> : null}
+                  </>
+                )}
+              </div>
+            ) : null}
+            {invites.length ? (
+              <div className="mt-4">
+                <p className="text-sm font-medium">Waiting for an answer</p>
+                <ul className="mt-2 grid gap-1">
+                  {invites.map((i) => (
+                    <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <span>
+                        {i.email} <span className="text-muted">· {i.role === "leader" ? "leader" : "member"} · until {new Date(i.expiresAt).toLocaleDateString()}</span>
+                      </span>
+                      <button type="button" className="text-sm underline" onClick={() => void act(() => cancelTeamInvite({ data: { id, inviteId: i.id } }), "Invitation cancelled")}>
+                        Cancel
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </section>
+
+      <section className="mt-10">
+        <h2 className="font-display text-2xl">Plans and tasks</h2>
+        <p className="mt-1 text-sm text-muted">Pick a plan to see who does what. Everyone in the team can open it.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {plans.map((p) => (
+            <Link
+              key={p.id}
+              to="/teams/$id"
+              params={{ id }}
+              search={{ plan: p.id }}
+              className={cn("rounded-2xl border bg-card px-4 py-3 text-left transition-colors hover:border-kelp", openPlan?.id === p.id ? "border-2 border-kelp" : "border-line")}
+            >
+              <span className="block font-medium">{p.name}</span>
+              <span className="block text-xs text-muted">
+                {p.done} of {p.tasks} done · saved {ago(p.updatedAt)}
+              </span>
+            </Link>
+          ))}
+          {!plans.length ? <p className="text-sm text-muted">No plan in this team yet.</p> : null}
+        </div>
+        {loose.data?.length ? (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <label className="text-sm text-muted" htmlFor="add-plan">
+              Add one of your saved plans:
+            </label>
+            <select
+              id="add-plan"
+              className="min-h-10 rounded-full border border-line bg-paper px-3 text-sm"
+              value=""
+              onChange={(e) => e.target.value && void act(() => movePlanToTeam({ data: { planId: e.target.value, teamId: id } }), "Plan added to the team")}
+            >
+              <option value="">Choose a plan…</option>
+              {loose.data.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <p className="mt-4 text-sm text-muted">
+            Plans you save from the <Link to="/wizard" className="underline">wizard</Link> can be added here.
+          </p>
+        )}
+        {openPlan ? (
+          <div className="mt-6 rounded-2xl border border-line bg-paper p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-display text-xl">{openPlan.name}</h3>
+              {openPlan.mine ? (
+                <button type="button" className="text-sm underline" onClick={() => void act(() => movePlanToTeam({ data: { planId: openPlan.id, teamId: null } }), "Plan taken out of the team")}>
+                  Take this plan out of the team
+                </button>
+              ) : null}
+            </div>
+            <div className="mt-3">
+              <TeamBoard planId={openPlan.id} onChanged={() => void view.reload()} />
+            </div>
+          </div>
+        ) : null}
+      </section>
+
+      {leader ? (
+        <section className="mt-10 rounded-2xl border border-line bg-card p-4">
+          <h2 className="font-display text-xl">Team settings</h2>
+          <form
+            className="mt-3 flex flex-wrap gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const name = String(new FormData(e.currentTarget).get("name") ?? "").trim();
+              if (name) void act(() => renameMyTeam({ data: { id, name } }), "Renamed");
+            }}
+          >
+            <input name="name" defaultValue={team.name} maxLength={80} aria-label="Team name" className="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-paper px-4 text-sm" />
+            <button className={btnGhost}>Rename</button>
+          </form>
+          {!team.personal ? (
+            <button
+              type="button"
+              className="mt-4 text-sm text-copper underline"
+              onClick={async () => {
+                const ok = await confirmDialog({ title: "Delete this team?", message: "The plans stay with their owners. The task list and the invitations are lost.", confirmLabel: "Delete team" });
+                if (!ok) return;
+                const r = await act(() => deleteMyTeam({ data: { id } }));
+                if (r) void navigate({ to: "/teams" });
+              }}
+            >
+              Delete this team
+            </button>
+          ) : null}
+        </section>
+      ) : null}
+    </main>
+  );
+}

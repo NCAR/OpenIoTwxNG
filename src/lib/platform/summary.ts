@@ -5,9 +5,16 @@
  */
 type Values = Record<string, { v: number; t: string }>;
 
-const pick = (values: Values, ...names: string[]): number | null => {
+/** A reading older than this is no longer "current": the summary leaves it out and the data board greys it. */
+export const STALE_MS = 30 * 60_000;
+
+/** True when a reading is older than 30 minutes (or its time cannot be read). */
+export const isStale = (iso: string | null | undefined, now = Date.now()): boolean => !(now - new Date(iso ?? "").getTime() < STALE_MS);
+
+// Only readings that are still current can be named in a "right now" sentence.
+const pick = (values: Values, now: number, ...names: string[]): number | null => {
   for (const n of names) {
-    const hit = Object.keys(values).find((k) => !k.includes("globe") && (k === n || k.endsWith(`_${n}`)));
+    const hit = Object.keys(values).find((k) => !k.includes("globe") && !isStale(values[k].t, now) && (k === n || k.endsWith(`_${n}`)));
     if (hit) return values[hit].v;
   }
   return null;
@@ -34,15 +41,15 @@ function airQuality(pm25: number): string {
   return "very unhealthy";
 }
 
-export function summarize(values: Values): string[] {
+export function summarize(values: Values, now = Date.now()): string[] {
   const out: string[] = [];
-  const temp = pick(values, "temp_c", "temperature", "tmp");
-  const hum = pick(values, "humidity_pct", "relative_humidity", "rh");
-  const wind = pick(values, "wind_ms", "ws");
-  const rain = pick(values, "rain_mm", "rainfall_total", "rain_intensity");
-  const pm25 = pick(values, "pm25_ugm3", "pm25_standard");
-  const co2 = pick(values, "co2_ppm", "co2_concentration");
-  const mrt = pick(values, "mrt_c", "mrt");
+  const temp = pick(values, now, "temp_c", "temperature", "tmp");
+  const hum = pick(values, now, "humidity_pct", "relative_humidity", "rh");
+  const wind = pick(values, now, "wind_ms", "ws");
+  const rain = pick(values, now, "rain_mm", "rainfall_total", "rain_intensity");
+  const pm25 = pick(values, now, "pm25_ugm3", "pm25_standard");
+  const co2 = pick(values, now, "co2_ppm", "co2_concentration");
+  const mrt = pick(values, now, "mrt_c", "mrt");
 
   if (temp !== null) {
     out.push(`It is ${feels(temp)} at ${r(temp, 1)} °C${hum !== null ? ` with ${r(hum)}% humidity` : ""}.`);
