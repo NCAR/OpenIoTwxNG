@@ -103,6 +103,9 @@ bool rg15_connected = false;
 bool wind_connected = false;
 float last_wind_speed_ms = 0.0f;
 bool last_wind_speed_valid = false;
+bool wind_fresh = false;          // true only if the wind sensor was read OK THIS cycle
+float tmp117_last_c = 0.0f;       // the TMP117 (in the globe) reading from this cycle
+bool tmp117_fresh = false;        // true only if the TMP117 was read OK THIS cycle
 
 // --- Soil Sensor ---
 bool soil_connected = false;
@@ -1785,31 +1788,30 @@ bool mrt_measure_transmit() {
     Serial.println(F("[warn]: No Pi path, skipping MRT transmit"));
     return false;
   }
-  if (!bme680_1_connected || !bme680_2_connected) {
-    Serial.println(F("[warn]: MRT requires both BME680 sensors, skipping"));
+  // Air temperature: BME680 #1. Globe temperature: the TMP117 inside the globe. Wind: the WS302.
+  // All three must have been read successfully THIS cycle, so an old or failed reading is never reused.
+  if (!bme680_1_connected || !bme680_1_fresh) {
+    Serial.println(F("[warn]: MRT needs a fresh BME680 #1 (air temperature) reading this cycle, skipping"));
     return false;
   }
-  if (!bme680_1_fresh || !bme680_2_fresh) {
-    Serial.println(F("[warn]: MRT requires fresh BME680 readings this cycle, skipping"));
+  if (!tmp117_connected || !tmp117_fresh) {
+    Serial.println(F("[warn]: MRT needs a fresh TMP117 (globe temperature) reading this cycle, skipping"));
     return false;
   }
-  if (!wind_connected || !last_wind_speed_valid) {
-    Serial.println(F("[warn]: MRT requires WS302 wind data, skipping"));
+  if (!wind_connected || !wind_fresh) {
+    Serial.println(F("[warn]: MRT needs a fresh WS302 wind reading this cycle, skipping"));
     return false;
   }
 
   Serial.println(F("[debug]: Enter mrt_measure_transmit"));
 
-  float Ta = bme680_1.temperature;      // ambient
-  float Tg = bme680_2.temperature;      // globe (soldered, 0x76)
+  float Ta = bme680_1.temperature;      // air (BME680 #1, 0x77)
+  float Tg = tmp117_last_c;             // globe (TMP117)
   float va = last_wind_speed_ms;
 
   Serial.print(F("[debug]: MRT inputs -> Ta=")); Serial.print(Ta);
   Serial.print(F(" Tg=")); Serial.print(Tg);
-  Serial.print(F(" va=")); Serial.print(va);
-  Serial.print(F(" (bme1_fresh=")); Serial.print(bme680_1_fresh);
-  Serial.print(F(", bme2_fresh=")); Serial.print(bme680_2_fresh);
-  Serial.println(F(")"));
+  Serial.print(F(" va=")); Serial.println(va);
 
   float mrt_c;
   if (!calculate_mrt(Tg, Ta, va, MRT_GLOBE_DIAMETER_M, MRT_GLOBE_EMISSIVITY, &mrt_c)) {
@@ -1851,6 +1853,8 @@ bool tmp117_measure_transmit() {
   char packet[144];
   doc["t"] = "F";
   add_common_json_fields(doc, timestamp, "tmp117", "tmp", temp.temperature, "i2");
+  tmp117_last_c = temp.temperature;   // used as the globe temperature for MRT
+  tmp117_fresh = true;
   if (serializeJson(doc, packet, sizeof(packet)) >= sizeof(packet)) {
     Serial.println(F("[error]: TMP117 packet buffer overflow"));
     return false;
@@ -2007,8 +2011,15 @@ bool wind_measure_transmit() {
   memcpy(&wind_speed_ms, &speed_bits, sizeof(wind_speed_ms));
   float wind_dir_deg = (float)regs[1];
 
+  // The speed is decoded from two registers as a float; if that is wrong for this sensor it shows up as nonsense. Never send or use nonsense.
+  if (!isfinite(wind_speed_ms) || wind_speed_ms < 0.0f || wind_speed_ms > 75.0f) {
+    Serial.print(F("[warn]: WS302 speed not plausible, ignoring: ")); Serial.println(wind_speed_ms);
+    return false;
+  }
+
   last_wind_speed_ms = wind_speed_ms;
   last_wind_speed_valid = true;
+  wind_fresh = true;
 
   const float WIND_CALM_THRESHOLD_MS = 0.2f;  // tune against WS302 datasheet if it specifies one
   bool direction_valid = wind_speed_ms >= WIND_CALM_THRESHOLD_MS;
@@ -2356,6 +2367,36 @@ static void i2c_reinit_sensors() {
   if (scd40_connected) { scd40.begin(); rp2040.wdt_reset(); }
 }
 
+// Sensors are looked for at boot. If one was not ready then (a slow start, a loose Qwiic cable that was
+// pushed in later), pick it up on a later cycle instead of ignoring it until the next reboot.
+static void i2c_redetect_missing() {
+  if (!tmp117_connected && i2c_probe(0x48) && tmp117.begin()) {
+    tmp117_connected = true; active_sensors++;
+    Serial.println(F("[info]: TMP117 found later ... OK"));
+  }
+  rp2040.wdt_reset();
+  if (!bme680_1_connected && i2c_probe(0x77) && bme680_1.begin(0x77)) {
+    bme680_1.setTemperatureOversampling(BME680_OS_8X);
+    bme680_1.setHumidityOversampling(BME680_OS_2X);
+    bme680_1.setPressureOversampling(BME680_OS_4X);
+    bme680_1.setIIRFilterSize(BME680_FILTER_SIZE_3);
+    bme680_1.setGasHeater(320, 150);
+    bme680_1_connected = true; active_sensors++;
+    Serial.println(F("[info]: BME680 #1 found later ... OK"));
+  }
+  rp2040.wdt_reset();
+  if (!pm25aqi_connected && i2c_probe(0x12) && pm25aqi.begin_I2C()) {
+    pm25aqi_connected = true; active_sensors++;
+    Serial.println(F("[info]: PM25AQI found later ... OK"));
+  }
+  rp2040.wdt_reset();
+  if (!scd40_connected && i2c_probe(0x62) && scd40.begin()) {
+    scd40_connected = true; active_sensors++;
+    Serial.println(F("[info]: SCD40 found later ... OK"));
+  }
+  rp2040.wdt_reset();
+}
+
 // Called once per sensor cycle. Returns true when the bus is healthy (possibly after a recovery).
 static bool i2c_check_and_recover() {
   if (i2c_devices_answer()) { i2c_bad_cycles = 0; return true; }
@@ -2608,8 +2649,21 @@ void loop() {
 
   bme680_1_fresh = false;
   bme680_2_fresh = false;
+  tmp117_fresh = false;
+  wind_fresh = false;
+
+  // The wind sensor is no longer only looked for at boot: if it was plugged in later, pick it up here.
+  if (!wind_connected) {
+    uint16_t wind_regs[4];
+    if (wind_query_registers(WIND_REG_SPEED, 4, wind_regs)) {
+      Serial.println(F("[info]: WS302 wind sensor found ... OK"));
+      wind_connected = true;
+    }
+    rp2040.wdt_reset();
+  }
 
   i2c_cycle_ok = i2c_check_and_recover();
+  if (i2c_cycle_ok) i2c_redetect_missing();
 
   bool transmit_ok;
   Serial.print(F("[info]: Transmitting sensors: "));
@@ -2654,7 +2708,7 @@ void loop() {
   rp2040.wdt_reset();
 
   Serial.print(F("MRT "));
-  if (i2c_cycle_ok && (bme680_1_connected && bme680_2_connected) && (transmit_ok = mrt_measure_transmit())) start_blink_led();
+  if (i2c_cycle_ok && bme680_1_connected && tmp117_connected && wind_connected && (transmit_ok = mrt_measure_transmit())) start_blink_led();
   rp2040.wdt_reset();
 
   diag_transmit();
