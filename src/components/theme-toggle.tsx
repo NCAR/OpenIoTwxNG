@@ -121,7 +121,7 @@ export function ThemeToggle() {
   );
 }
 
-/** The same choice inside the phone menu, where there is no hovering: a full-width row with a switch whose knob carries a sun or a moon. */
+/** The same choice inside the phone menu, where there is no hovering: one small, quiet line, because it is a minor thing. */
 export function ThemeSwitchRow() {
   const { dark, toggle } = useDarkMode();
   return (
@@ -131,32 +131,14 @@ export function ThemeSwitchRow() {
       aria-checked={dark}
       aria-label="Dark mode"
       onClick={toggle}
-      className="flex min-h-14 w-full items-center gap-3 rounded-lg border-l-2 border-transparent px-3 text-left text-base font-medium text-blue-100/80 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
+      className="flex h-9 w-full items-center justify-between rounded-lg px-3 text-xs text-blue-100/55 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
     >
-      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white/10 text-blue-100">
-        {dark ? <Moon className="size-4" aria-hidden="true" /> : <Sun className="size-4 text-amber-300" aria-hidden="true" />}
+      <span className="inline-flex items-center gap-2">
+        {dark ? <Moon className="size-3.5" aria-hidden="true" /> : <Sun className="size-3.5" aria-hidden="true" />}
+        Dark mode
       </span>
-      <span className="grid flex-1 leading-tight">
-        <span>Dark mode</span>
-        <span className="text-xs font-normal text-blue-100/60">{dark ? "On: very dark blue" : "Off: white pages"}</span>
-      </span>
-      <span
-        aria-hidden="true"
-        className={cn(
-          "relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors duration-300",
-          dark ? "border-blue-300/50 bg-blue-500/40" : "border-white/20 bg-white/10",
-        )}
-      >
-        <Sun className={cn("absolute left-2 size-3.5 text-amber-300 transition-opacity duration-300", dark ? "opacity-70" : "opacity-0")} />
-        <Moon className={cn("absolute right-2 size-3.5 text-blue-100 transition-opacity duration-300", dark ? "opacity-0" : "opacity-70")} />
-        <span
-          className={cn(
-            "absolute left-0.5 grid size-6 place-items-center rounded-full bg-white text-navy shadow transition-transform duration-300 ease-out",
-            dark ? "translate-x-6" : "translate-x-0",
-          )}
-        >
-          {dark ? <Moon className="size-3.5" /> : <Sun className="size-3.5" />}
-        </span>
+      <span aria-hidden="true" className={cn("relative inline-flex h-4 w-7 shrink-0 items-center rounded-full border transition-colors duration-300", dark ? "border-blue-300/50 bg-blue-500/40" : "border-white/20 bg-white/10")}>
+        <span className={cn("absolute left-0.5 size-2.5 rounded-full bg-white shadow transition-transform duration-300 ease-out", dark ? "translate-x-3" : "translate-x-0")} />
       </span>
     </button>
   );

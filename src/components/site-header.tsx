@@ -114,7 +114,7 @@ function AccountNav({ path, stacked = false }: { path: string; stacked?: boolean
         search={{ next: "/account" }}
         className={cn(
           "btn-glow inline-flex shrink-0 items-center justify-center rounded-lg bg-white/15 font-semibold text-white hover:bg-white/25",
-          stacked ? "mt-1 min-h-12 text-base" : "h-9 px-4 text-sm",
+          stacked ? "mt-1 min-h-11 text-[15px]" : "h-9 px-4 text-sm",
         )}
       >
         Sign in
@@ -137,7 +137,7 @@ function AccountNav({ path, stacked = false }: { path: string; stacked?: boolean
       />
     );
   }
-  const row = "inline-flex min-h-12 w-full items-center rounded-lg border-l-2 px-3 text-base font-medium transition-colors";
+  const row = "inline-flex min-h-11 w-full items-center rounded-lg border-l-2 px-3 text-[15px] font-medium transition-colors";
   return (
     <>
       <Link to="/account" className={cn(row, path === "/account" ? "border-blue-400 bg-white/10 text-white" : "border-transparent text-blue-100/70 hover:text-white")}>
@@ -160,6 +160,8 @@ export function SiteHeader() {
   // With a finished plan, Flash opens the wizard already set to the plan's board.
   const flash = configureHref(buildPlan(answers, siteName));
   const [open, setOpen] = useState(false);
+  // Phone menu: one section open at a time, starting with the one that holds the current page.
+  const [section, setSection] = useState<string | null>(null);
   const [logoHover, setLogoHover] = useState(false);
   const [phraseNo, setPhraseNo] = useState(0);
   // A page that loads with the pointer already resting on the logo makes the browser report a hover.
@@ -187,10 +189,16 @@ export function SiteHeader() {
   }, [open]);
 
   const navGroups = groups(flash);
-  const mobileLink = (active: boolean) =>
+  const activeSection = navGroups.find((g) => g.items.some((i) => i.to === path))?.label ?? null;
+  useEffect(() => {
+    if (open) setSection(activeSection);
+  }, [open, activeSection]);
+  const subLink = (active: boolean) =>
     cn(
-      "flex min-h-12 items-center rounded-lg border-l-2 px-3 text-base font-medium transition-colors",
-      active ? "border-blue-400 bg-white/10 text-white" : "border-transparent text-blue-100/70 hover:text-white",
+      "flex min-h-10 items-center rounded-lg px-3 text-sm font-medium transition-colors",
+      active
+        ? "font-semibold text-white [text-shadow:0_0_10px_rgba(147,197,253,0.85),0_0_2px_rgba(255,255,255,0.6)]"
+        : "text-blue-100/70 hover:bg-white/10 hover:text-white",
     );
 
   return (
@@ -258,25 +266,48 @@ export function SiteHeader() {
           className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-white/10 px-4 pb-4 pt-2 lg:hidden"
         >
           <div className="mx-auto grid max-w-5xl gap-0.5">
-            {navGroups.map((g) => (
-              <div key={g.label} className="mt-2 first:mt-0">
-                <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-blue-100/45">{g.label}</p>
-                {g.items.map((item) =>
-                  item.to ? (
-                    <Link key={item.label} to={item.to} className={mobileLink(path === item.to)} aria-current={path === item.to ? "page" : undefined}>
-                      {item.label}
-                    </Link>
-                  ) : (
-                    <a key={item.label} href={item.href} className={mobileLink(false)}>
-                      {item.label}
-                    </a>
-                  ),
-                )}
-              </div>
-            ))}
-            <div className="mt-2 grid gap-0.5 border-t border-white/10 pt-2">
-              <ThemeSwitchRow />
+            {navGroups.map((g) => {
+              const isOpen = section === g.label;
+              const here = g.items.some((i) => i.to === path);
+              return (
+                <div key={g.label}>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    className={cn(
+                      "flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-[15px] font-medium transition-colors",
+                      here || isOpen ? "text-white" : "text-blue-100/70 hover:text-white",
+                    )}
+                    onClick={() => setSection(isOpen ? null : g.label)}
+                  >
+                    {g.label}
+                    <svg width="12" height="12" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={cn("transition-transform duration-200", isOpen && "rotate-180")}>
+                      <path d="M2 3.5 L5 6.5 L8 3.5" />
+                    </svg>
+                  </button>
+                  <div className={cn("grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none", isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+                    <div className="overflow-hidden" inert={!isOpen}>
+                      <div className="ml-3 grid gap-0.5 border-l border-white/10 pb-1.5 pl-2">
+                        {g.items.map((item) =>
+                          item.to ? (
+                            <Link key={item.label} to={item.to} className={subLink(path === item.to)} aria-current={path === item.to ? "page" : undefined}>
+                              {item.label}
+                            </Link>
+                          ) : (
+                            <a key={item.label} href={item.href} className={subLink(false)}>
+                              {item.label}
+                            </a>
+                          ),
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+            <div className="mt-1.5 grid gap-0.5 border-t border-white/10 pt-1.5">
               <AccountNav path={path} stacked />
+              <ThemeSwitchRow />
             </div>
           </div>
         </nav>

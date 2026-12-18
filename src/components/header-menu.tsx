@@ -17,8 +17,13 @@ export type MenuItem = {
  * (Enter or Space on the button, then Tab through the list). Escape closes it and returns to the button; so does clicking elsewhere
  * or moving focus out. The list stays attached to the button, so moving the pointer down to it does not close it.
  *
+ * It closes the moment the pointer leaves (no waiting), and both ways it moves: it fades in while sliding down from the top, and fades out
+ * while sliding back up. While it fades out it no longer takes the pointer, so it never feels stuck.
+ *
  * This is the "disclosure" pattern: a button that shows or hides ordinary links. It needs no special arrow-key handling.
  */
+const EXIT_MS = 140;
+
 export function NavDropdown({
   label,
   items,
@@ -34,29 +39,35 @@ export function NavDropdown({
   outlined?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // The list stays in the page for the length of the fade-out, then goes.
+  const [mounted, setMounted] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const timer = useRef<number | null>(null);
+  const hide = useRef<number | null>(null);
   const lastPointer = useRef<string>("");
   const listId = useId();
   const active = items.some((i) => i.to && path === i.to);
 
-  const clear = () => {
-    if (timer.current !== null) window.clearTimeout(timer.current);
-    timer.current = null;
-  };
-  const openNow = () => {
-    clear();
-    setOpen(true);
-  };
-  const closeSoon = () => {
-    clear();
-    timer.current = window.setTimeout(() => setOpen(false), 160);
-  };
+  const openNow = () => setOpen(true);
+  const closeNow = () => setOpen(false);
+
+  useEffect(() => {
+    if (hide.current !== null) window.clearTimeout(hide.current);
+    hide.current = null;
+    if (open) {
+      setMounted(true);
+      return;
+    }
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still) setMounted(false);
+    else hide.current = window.setTimeout(() => setMounted(false), EXIT_MS);
+    return () => {
+      if (hide.current !== null) window.clearTimeout(hide.current);
+    };
+  }, [open]);
 
   // Close after any navigation.
   useEffect(() => setOpen(false), [path]);
-  useEffect(() => clear, []);
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => {
@@ -83,7 +94,7 @@ export function NavDropdown({
       ref={box}
       className="relative"
       onPointerEnter={(e) => e.pointerType === "mouse" && openNow()}
-      onPointerLeave={(e) => e.pointerType === "mouse" && closeSoon()}
+      onPointerLeave={(e) => e.pointerType === "mouse" && closeNow()}
       onBlur={(e) => {
         if (!box.current?.contains(e.relatedTarget as Node | null)) setOpen(false);
       }}
@@ -92,7 +103,7 @@ export function NavDropdown({
         ref={button}
         type="button"
         aria-expanded={open}
-        aria-controls={open ? listId : undefined}
+        aria-controls={mounted ? listId : undefined}
         className={cn(
           "relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors",
           outlined ? "border border-white/20 text-white hover:bg-white/10" : active ? "text-white" : "text-blue-100/70 hover:bg-white/[0.07] hover:text-white",
@@ -114,12 +125,16 @@ export function NavDropdown({
           <path d="M2 3.5 L5 6.5 L8 3.5" />
         </svg>
       </button>
-      {open ? (
-        <div className={cn("absolute top-full z-40 pt-2", align === "right" ? "right-0" : "left-0")}>
+      {mounted ? (
+        <div
+          data-state={open ? "open" : "closed"}
+          className={cn("nav-panel absolute top-full z-40 pt-2", align === "right" ? "right-0" : "left-0", !open && "pointer-events-none")}
+        >
           <ul id={listId} className="min-w-48 rounded-xl border border-white/10 bg-navy p-1 shadow-xl shadow-black/30">
             {items.map((item) => {
               const here = Boolean(item.to && path === item.to);
-              const cls = cn(row, here ? "bg-white/10 text-white" : "text-blue-100/80");
+              // The page you are on is told apart by a brighter, softly glowing label; the tinted background is only for what the pointer is on.
+              const cls = cn(row, here ? "font-semibold text-white [text-shadow:0_0_10px_rgba(147,197,253,0.85),0_0_2px_rgba(255,255,255,0.6)]" : "text-blue-100/70");
               return (
                 <li key={item.label}>
                   {item.to ? (

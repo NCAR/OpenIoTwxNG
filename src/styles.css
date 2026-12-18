@@ -380,6 +380,31 @@ a:focus-visible > .logo-mark {
   }
 }
 
+/* The header's menus: fade in while sliding down from the top, fade out while sliding back up. */
+@keyframes nav-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@keyframes nav-panel-out {
+  to {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+.nav-panel[data-state="open"] {
+  animation: nav-panel-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.nav-panel[data-state="closed"] {
+  animation: nav-panel-out 140ms ease-in both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-panel[data-state] {
+    animation: none;
+  }
+}
+
 /* The themed dropdown opens with a short fade and drop. */
 @keyframes select-in {
   from {
