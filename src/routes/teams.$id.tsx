@@ -10,6 +10,9 @@ import {
   deleteMyTeam,
   inviteToTeam,
   loosePlans,
+  shareStationWithTeam,
+  stationsToAdd,
+  unshareStation,
   movePlanToTeam,
   removeTeamMember,
   renameMyTeam,
@@ -35,6 +38,7 @@ function TeamPage() {
   const navigate = useNavigate();
   const view = useAsync(() => teamView({ data: { id } }), [id], 20000);
   const loose = useAsync(() => loosePlans(), [id]);
+  const myStations = useAsync(() => stationsToAdd({ data: { teamId: id } }), [id]);
   const [skills, setSkills] = useState<string[]>([]);
   const [inviteRole, setInviteRole] = useState<"member" | "leader">("member");
   const [sent, setSent] = useState<{ email: string; emailed: boolean; link: string | null } | null>(null);
@@ -46,6 +50,7 @@ function TeamPage() {
       if (done) toast.success(done);
       void view.reload();
       void loose.reload();
+      void myStations.reload();
       return r;
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "That did not work");
@@ -65,7 +70,7 @@ function TeamPage() {
     );
   }
 
-  const { team, role, members, invites, plans } = view.data;
+  const { team, role, members, invites, plans, stations } = view.data;
   const leader = role === "leader";
   const openPlan = plans.find((p) => p.id === planParam) ?? null;
 
@@ -245,6 +250,62 @@ function TeamPage() {
             ) : null}
           </div>
         ) : null}
+      </section>
+
+      <section className="mt-10">
+        <h2 className="font-display text-2xl">Stations</h2>
+        <p className="mt-1 text-sm text-muted">
+          A station shared with the team can be looked at by everyone in it, even if it is private. Only its owner can change it or see its key.
+        </p>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          {stations.map((s) => (
+            <li key={s.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3">
+              <div className="min-w-0">
+                <Link to="/stations/$slug" params={{ slug: s.slug }} className="block truncate font-medium underline-offset-2 hover:underline">
+                  {s.name}
+                </Link>
+                <span className="block text-xs text-muted">
+                  {s.mine ? "Yours" : s.ownerName} · {s.status === "disabled" ? "switched off" : s.lastSeenAt ? `last heard ${ago(s.lastSeenAt)}` : "no data yet"}
+                  {s.isPublic ? " · public" : " · private"}
+                </span>
+              </div>
+              {s.canRemove ? (
+                <button
+                  type="button"
+                  className={btnGhost}
+                  onClick={() => void act(() => unshareStation({ data: { teamId: id, stationId: s.id } }), "Station taken out of the team")}
+                >
+                  Remove
+                </button>
+              ) : null}
+            </li>
+          ))}
+          {!stations.length ? <li className="text-sm text-muted">No station in this team yet.</li> : null}
+        </ul>
+        {myStations.data?.length ? (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <label className="text-sm text-muted" htmlFor="add-station">
+              Add one of your stations:
+            </label>
+            <select
+              id="add-station"
+              className="min-h-10 rounded-full border border-line bg-paper px-3 text-sm"
+              value=""
+              onChange={(e) => e.target.value && void act(() => shareStationWithTeam({ data: { stationId: e.target.value, teamId: id } }), "Station shared with the team")}
+            >
+              <option value="">Choose a station…</option>
+              {myStations.data.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <p className="mt-4 text-sm text-muted">
+            Stations you own can be added here. <Link to="/stations" className="underline">Add a station</Link> first if you have none.
+          </p>
+        )}
       </section>
 
       <section className="mt-10">

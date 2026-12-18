@@ -83,6 +83,7 @@ export async function deleteTeam(userId: string, teamId: string) {
 
 export type Member = { userId: string; name: string; email: string | null; role: TeamRole; skills: string[]; you: boolean };
 export type PendingInvite = { id: string; email: string; role: TeamRole; skills: string[]; expiresAt: string };
+export type TeamStation = { id: string; slug: string; name: string; ownerName: string; mine: boolean; isPublic: boolean; status: string; lastSeenAt: string | null; canRemove: boolean };
 export type TeamPlan = { id: string; name: string; mine: boolean; updatedAt: string; tasks: number; done: number };
 
 export async function getTeam(userId: string, teamId: string) {
@@ -125,7 +126,22 @@ export async function getTeam(userId: string, teamId: string) {
     tasks: tasksOf(p.data).length,
     done: doneBy.get(p.id) ?? 0,
   }));
-  return { team: t[0], role, members, invites, plans };
+  const stRows = await sql<{ id: string; slug: string; name: string; owner_id: string; is_public: boolean; status: string; last_seen_at: string | null; owner_name: string | null }>`
+    select s.id, s.slug, s.name, s.owner_id, s.is_public, s.status, s.last_seen_at, p.name as owner_name
+    from stations s left join profiles p on p.user_id = s.owner_id
+    where s.team_id = ${teamId} order by s.name limit 200`;
+  const stations: TeamStation[] = stRows.map((r) => ({
+    id: r.id,
+    slug: r.slug,
+    name: r.name,
+    ownerName: (r.owner_name ?? "").trim() || "A teammate",
+    mine: r.owner_id === userId,
+    isPublic: r.is_public,
+    status: r.status,
+    lastSeenAt: r.last_seen_at,
+    canRemove: r.owner_id === userId || role === "leader",
+  }));
+  return { team: t[0], role, members, invites, plans, stations };
 }
 
 export async function setMember(userId: string, teamId: string, target: string, input: { role?: TeamRole; skills?: unknown }) {
@@ -156,6 +172,7 @@ export async function removeMember(userId: string, teamId: string, target: strin
   await sql`update plan_tasks set assignee_id = null, updated_at = now() where assignee_id = ${target} and plan_id in (select id from plans where team_id = ${teamId})`;
   // Their own plans leave with them: the team does not keep someone's work after they go.
   await sql`update plans set team_id = null where team_id = ${teamId} and user_id = ${target}`;
+  await sql`update stations set team_id = null where team_id = ${teamId} and owner_id = ${target}`;
   await sql`delete from team_members where team_id = ${teamId} and user_id = ${target}`;
   await audit(userId, target === userId ? "team.leave" : "team.remove", teamId, { user: target });
 }
@@ -375,4 +392,33 @@ export async function setTaskDone(userId: string, planId: string, taskId: string
 export async function myLoosePlans(userId: string) {
   const sql = await getSql();
   return sql<{ id: string; name: string; updated_at: string }>`select id, name, updated_at from plans where user_id = ${userId} and team_id is null order by updated_at desc limit 50`;
+}
+
+// ── stations in a team ───────────────────────────────────────────────────────
+
+/** My stations that can be shared with a team (all of them: moving one to this team takes it out of any other). */
+export async function myStationsForTeam(userId: string, teamId: string) {
+  const sql = await getSql();
+  if (!(await roleIn(sql, teamId, userId))) throw new Error("Team not found");
+  return sql<{ id: string; name: string }>`select id, name from stations where owner_id = ${userId} and (team_id is null or team_id <> ${teamId}) order by name limit 100`;
+}
+
+/** The owner shares a station with a team they belong to. Teammates can look at it; only the owner changes it. */
+export async function setStationTeam(userId: string, stationId: string, teamId: string | null) {
+  const sql = await getSql();
+  if (teamId && !(await roleIn(sql, teamId, userId))) throw new Error("Team not found");
+  const rows = await sql<{ id: string }>`update stations set team_id = ${teamId} where id = ${stationId} and owner_id = ${userId} returning id`;
+  if (!rows[0]) throw new Error("Station not found");
+  await audit(userId, teamId ? "team.station.add" : "team.station.remove", stationId, { team: teamId });
+}
+
+/** A leader may take any station out of their team; an owner may always take their own out. */
+export async function removeStationFromTeam(userId: string, teamId: string, stationId: string) {
+  const sql = await getSql();
+  const role = await roleIn(sql, teamId, userId);
+  if (!role) throw new Error("Team not found");
+  const rows = await sql<{ id: string }>`
+    update stations set team_id = null where id = ${stationId} and team_id = ${teamId} and (owner_id = ${userId} or ${role === "leader"}) returning id`;
+  if (!rows[0]) throw new Error("Station not found");
+  await audit(userId, "team.station.remove", stationId, { team: teamId });
 }

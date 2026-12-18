@@ -169,9 +169,10 @@ export const stationView = createServerFn({ method: "GET" })
     const found = await svc.getStationFor(data.slug, viewer, data.share);
     if (!found) return null;
     const owner = Boolean(viewer && (viewer.role !== "user" || viewer.userId === found.owner_id));
-    const viaLink = svc.viaShareLinkOnly(found, viewer);
-    // The public sees what the owner has agreed to share with the network; the owner (and someone they gave a link to) sees everything.
-    const hidden = owner || viaLink ? [] : found.ncar_withheld ?? [];
+    const mate = Boolean(viewer && !owner && (await svc.isTeammateOfStation(found.id, viewer.userId)));
+    const viaLink = svc.viaShareLinkOnly(found, viewer) && !mate;
+    // The public sees what the owner has agreed to share with the network; the owner, a teammate, and someone they gave a link to see everything.
+    const hidden = owner || viaLink || mate ? [] : found.ncar_withheld ?? [];
     const station = hidden.length
       ? { ...found, last_values: Object.fromEntries(Object.entries(found.last_values).filter(([k]) => !hidden.includes(k))), expected_metrics: found.expected_metrics.filter((m) => !hidden.includes(m)) }
       : found;

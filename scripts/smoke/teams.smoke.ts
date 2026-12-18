@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { getSql } from "@/lib/db";
 import * as T from "@/lib/platform/teams.server";
-import { savePlan } from "@/lib/platform/service.server";
+import { getStationFor, savePlan } from "@/lib/platform/service.server";
 import { blankAnswers } from "@/lib/wizard/types";
 
 const sql = await getSql();
@@ -33,6 +33,20 @@ assert.deepEqual(view!.members.find((m) => m.userId === "ub")!.skills, ["print"]
 assert.equal(view!.plans.length, 1);
 assert.equal(await T.getTeam("uc", tid), null);
 
+// A private station shared with the team: teammates can look, strangers cannot, only the owner can add or change it.
+await sql`insert into stations (owner_id, slug, name, api_key_hash, api_key_hint) values ('ua', 'yard-st', 'Yard', 'h-yard', 'k-yard')`;
+const [st] = await sql<{ id: string }>`select id from stations where slug = 'yard-st'`;
+assert.equal(await getStationFor("yard-st", { userId: "ub", role: "user" }), null, "private until shared");
+await assert.rejects(T.setStationTeam("ub", st.id, tid), /Station not found/);
+await assert.rejects(T.setStationTeam("uc", st.id, tid), /Team not found/);
+await T.setStationTeam("ua", st.id, tid);
+assert.ok(await getStationFor("yard-st", { userId: "ub", role: "user" }), "teammate can look");
+assert.equal(await getStationFor("yard-st", { userId: "uc", role: "user" }), null, "outsider cannot");
+assert.equal((await T.getTeam("ub", tid))!.stations.length, 1);
+assert.equal((await T.getTeam("ub", tid))!.stations[0].canRemove, false, "a plain member cannot take it out");
+assert.equal((await T.myStationsForTeam("ua", tid)).length, 0);
+await assert.rejects(T.removeStationFromTeam("ub", tid, st.id), /Station not found/);
+
 const board = (await T.getBoard("ub", planId))!;
 assert.ok(board.tasks.length > 3, "tasks computed from answers");
 assert.ok(board.tasks.find((t) => t.id === "build-print"));
@@ -57,7 +71,10 @@ await assert.rejects(T.removeMember("ub", tid, "ub"), /at least one leader/);
 await T.setMember("ub", tid, "ua", { role: "leader" });
 await T.assignTask("ua", planId, "part-base", "ub");
 await T.removeMember("ub", tid, "ub");
+assert.equal(await getStationFor("yard-st", { userId: "ub", role: "user" }), null, "leaving the team ends access");
 assert.equal((await T.getBoard("ua", planId))!.tasks.find((t) => t.id === "part-base")!.assignee, null);
 assert.equal(await T.getTeam("ub", tid), null);
+await T.removeStationFromTeam("ua", tid, st.id);
+assert.equal((await T.getTeam("ua", tid))!.stations.length, 0);
 await assert.rejects(T.deleteTeam("ua", tid), /made for you/);
 console.log("teams smoke test OK");

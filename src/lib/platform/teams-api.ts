@@ -136,3 +136,24 @@ export const tickPlanTask = createServerFn({ method: "POST" })
     await (await svc()).setTaskDone(context.profile.userId, data.planId, data.taskId, data.done);
     return true;
   });
+
+export const stationsToAdd = createServerFn({ method: "GET" })
+  .middleware([appUserMiddleware])
+  .validator(z.object({ teamId: id }))
+  .handler(async ({ context, data }) => (await svc()).myStationsForTeam(context.profile.userId, data.teamId));
+
+export const shareStationWithTeam = createServerFn({ method: "POST" })
+  .middleware([appUserMiddleware])
+  .validator(z.object({ stationId: id, teamId: id.nullable() }))
+  .handler(async ({ context, data }) => {
+    await (await svc()).setStationTeam(context.profile.userId, data.stationId, data.teamId);
+    return true;
+  });
+
+export const unshareStation = createServerFn({ method: "POST" })
+  .middleware([appUserMiddleware])
+  .validator(z.object({ teamId: id, stationId: id }))
+  .handler(async ({ context, data }) => {
+    await (await svc()).removeStationFromTeam(context.profile.userId, data.teamId, data.stationId);
+    return true;
+  });

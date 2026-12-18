@@ -261,12 +261,23 @@ export async function getStationFor(slug: string, viewer: { userId: string; role
   if (!s) return null;
   const allowed = s.is_public || (viewer && (viewer.role === "admin" || viewer.userId === s.owner_id));
   if (allowed) return s;
+  if (viewer && (await isTeammateOfStation(s.id, viewer.userId))) return s;
   // A private station can still be seen through its owner's view-only link: the right secret, with sharing switched on.
   if (shareToken && shareToken.length >= 16 && shareToken.length <= 64) {
     const hit = await sql.query<{ id: string }>("select id from stations where id = $1 and share_enabled and share_token = $2", [s.id, shareToken]);
     if (hit[0]) return s;
   }
   return null;
+}
+
+/** Is the viewer in the team this station was shared with? Teammates may look; only the owner changes anything. */
+export async function isTeammateOfStation(stationId: string, userId: string) {
+  const sql = await getSql();
+  const r = await sql.query<{ ok: number }>(
+    "select 1 as ok from stations s join team_members m on m.team_id = s.team_id where s.id = $1 and m.user_id = $2",
+    [stationId, userId],
+  );
+  return Boolean(r[0]);
 }
 
 /** Is this viewer seeing the station only because they hold its view-only link (not as its owner, an admin, or because it is public)? */

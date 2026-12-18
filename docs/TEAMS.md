@@ -42,3 +42,14 @@ The link in the email is built from `BETTER_AUTH_URL`, never from anything the b
 `migrations/0013_teams.sql`, `src/lib/platform/teams.ts` (rules), `teams.server.ts` (data), `teams-api.ts` (server functions),
 `src/routes/teams.index.tsx`, `teams.$id.tsx`, `join.$token.tsx`, `src/components/team-board.tsx`.
 Checked by `npm run smoke:teams` (a real database in memory) and `teams.test.ts`.
+
+## Stations in a team
+
+A station owner can share a station with a team they belong to (team page, "Stations", "Add one of your stations"). A station is in at most one team.
+
+- **Teammates can look.** Everyone in the team can open the station page and see its readings and charts, even when the station is private. Nothing the owner withheld from the network is hidden from teammates.
+- **Only the owner changes it.** Keys, settings, sharing, GDEX and deletion stay with the owner. Teammates never see the station key.
+- **Taking it out.** The owner can remove their own station; a team leader can remove any station from the team.
+- **Leaving.** When someone leaves or is removed, their stations leave the team with them, and their own access ends with their membership. Deleting a team does not delete stations (the link is just cleared).
+
+Stored in `stations.team_id` (migration `0016_team_stations.sql`).

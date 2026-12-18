@@ -72,7 +72,16 @@ const canSee = (s: StationRow, v: Viewer) => (s.is_public && s.status === "activ
 async function stationBySlug(slug: string, v: Viewer): Promise<StationRow | null> {
   const sql = await getSql();
   const rows = await sql.query<StationRow>(`select ${STATION_COLS} from stations where slug = $1`, [slug]);
-  return rows[0] && canSee(rows[0], v) ? rows[0] : null;
+  if (!rows[0]) return null;
+  if (canSee(rows[0], v)) return rows[0];
+  if (v) {
+    const m = await sql.query<{ ok: number }>(
+      "select 1 as ok from stations s join team_members t on t.team_id = s.team_id where s.id = $1 and t.user_id = $2",
+      [rows[0].id, v.userId],
+    );
+    if (m[0]) return rows[0];
+  }
+  return null;
 }
 
 const publicStation = (s: StationRow) => ({
