@@ -8,10 +8,10 @@ const sql = await getSql();
 for (const [id, email, name] of [["ua", "ana@example.org", "Ana"], ["ub", "ben@example.org", "Ben"], ["uc", "cy@example.org", "Cy"]]) {
   await sql`insert into profiles (user_id, email, name) values (${id}, ${email}, ${name}) on conflict do nothing`;
 }
-const teams = await T.listTeams("ua", "Ana");
-assert.equal(teams.length, 1); assert.equal(teams[0].personal, true); assert.equal(teams[0].role, "leader");
-assert.equal((await T.listTeams("ua", "Ana")).length, 1, "personal team made once");
-const tid = teams[0].id;
+assert.equal((await T.listTeams("ua")).length, 0, "no team is made automatically");
+const tid = await T.createTeam("ua", "Ana's team");
+const teams = await T.listTeams("ua");
+assert.equal(teams.length, 1); assert.equal(teams[0].role, "leader");
 
 const answers = { ...blankAnswers(), intent: "community" as const, place: "home" as const, link: "wifi" as const, count: 1 as const, measures: ["air" as const] };
 const { id: planId } = await savePlan("ua", { name: "Plan A", configId: null, stationCount: 1, data: { answers, siteName: "Yard" } });
@@ -66,7 +66,6 @@ assert.equal(b2.tasks.find((t) => t.id === "part-mcu")!.assignee, "ua");
 await assert.rejects(T.setMember("ua", tid, "ua", { role: "member" }), /at least one leader/);
 await T.setMember("ua", tid, "ub", { role: "leader" });
 await T.setMember("ua", tid, "ua", { role: "member" });
-await assert.rejects(T.removeMember("ub", tid, "ua"), /made for you/);
 await assert.rejects(T.removeMember("ub", tid, "ub"), /at least one leader/);
 await T.setMember("ub", tid, "ua", { role: "leader" });
 await T.assignTask("ua", planId, "part-base", "ub");
@@ -76,5 +75,6 @@ assert.equal((await T.getBoard("ua", planId))!.tasks.find((t) => t.id === "part-
 assert.equal(await T.getTeam("ub", tid), null);
 await T.removeStationFromTeam("ua", tid, st.id);
 assert.equal((await T.getTeam("ua", tid))!.stations.length, 0);
-await assert.rejects(T.deleteTeam("ua", tid), /made for you/);
+await T.deleteTeam("ua", tid);
+assert.equal((await T.listTeams("ua")).length, 0, "the team can be deleted");
 console.log("teams smoke test OK");

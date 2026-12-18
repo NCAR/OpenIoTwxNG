@@ -41,8 +41,8 @@ function Teams() {
       </p>
       <h1 className="mt-1 font-display text-4xl">Teams</h1>
       <p className="mt-3 max-w-2xl text-muted">
-        A station goes up faster with more than one person. Make a team, invite people by email, and give each task in your plan to someone. If you
-        are working alone, your own team is already here: invite someone whenever you want.
+        A station goes up faster with more than one person. Make a team, invite people by email, and give each task in your plan to someone. You can plan and add stations
+        without a team; make one only when you want to work with others.
       </p>
       {teams.error ? <div className="mt-4"><Notice>{teams.error}</Notice></div> : null}
       {teams.loading && !teams.data ? <p className="mt-6 text-muted">Opening your teams…</p> : null}
@@ -56,6 +56,7 @@ function Teams() {
             </p>
           </Link>
         ))}
+        {teams.data && !teams.data.length ? <p className="text-sm text-muted">You are not in a team yet. Make one below, or open the link from an invitation email.</p> : null}
       </div>
       <form onSubmit={create} className="mt-8 flex max-w-xl flex-wrap gap-2">
         <input

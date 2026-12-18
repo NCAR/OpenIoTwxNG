@@ -1,7 +1,7 @@
 # Teams: working on a plan together
 
-Everyone starts alone, and that is a team of one. The first time a person opens **Teams** (the link in the header, and
-"Switch to teams" on the account page) a team called "<name>'s team" is made for them. They can invite people whenever they like.
+Planning and stations work without any team. **Teams** ("Switch to teams" on the account page) starts empty: a person makes a team when they
+want to work with others, or joins one from an invitation email. Nothing is made for them automatically.
 
 ## Roles
 
@@ -13,7 +13,7 @@ Everyone starts alone, and that is a team of one. The first time a person opens 
 | Give a task to someone | yes | no |
 | Take a task nobody has | yes | yes |
 | Tick a task | any task | only their own |
-| Rename or delete the team | yes (the team made for a person cannot be deleted) | no |
+| Rename or delete the team | yes | no |
 
 A team always has at least one leader. **Skills** (has a 3D printer, builds and solders, can install outdoors, works with the data) are set by
 a leader and shown next to a name. Tasks that need a printer list the people with one first.

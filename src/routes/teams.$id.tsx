@@ -383,20 +383,18 @@ function TeamPage() {
             <input name="name" defaultValue={team.name} maxLength={80} aria-label="Team name" className="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-paper px-4 text-sm" />
             <button className={btnGhost}>Rename</button>
           </form>
-          {!team.personal ? (
-            <button
-              type="button"
-              className="mt-4 text-sm text-copper underline"
-              onClick={async () => {
-                const ok = await confirmDialog({ title: "Delete this team?", message: "The plans stay with their owners. The task list and the invitations are lost.", confirmLabel: "Delete team" });
-                if (!ok) return;
-                const r = await act(() => deleteMyTeam({ data: { id } }));
-                if (r) void navigate({ to: "/teams" });
-              }}
-            >
-              Delete this team
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="mt-4 text-sm text-copper underline"
+            onClick={async () => {
+              const ok = await confirmDialog({ title: "Delete this team?", message: "The plans stay with their owners. The task list and the invitations are lost.", confirmLabel: "Delete team" });
+              if (!ok) return;
+              const r = await act(() => deleteMyTeam({ data: { id } }));
+              if (r) void navigate({ to: "/teams" });
+            }}
+          >
+            Delete this team
+          </button>
         </section>
       ) : null}
     </main>

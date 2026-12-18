@@ -10,7 +10,7 @@ const svc = async () => await import("./teams.server");
 
 export const listMyTeams = createServerFn({ method: "GET" })
   .middleware([appUserMiddleware])
-  .handler(async ({ context }) => (await svc()).listTeams(context.profile.userId, context.profile.name));
+  .handler(async ({ context }) => (await svc()).listTeams(context.profile.userId));
 
 export const createMyTeam = createServerFn({ method: "POST" })
   .middleware([appUserMiddleware])

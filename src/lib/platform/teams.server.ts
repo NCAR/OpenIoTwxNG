@@ -35,25 +35,17 @@ async function requireLeader(sql: Sql, teamId: string, userId: string) {
 
 // ── teams ────────────────────────────────────────────────────────────────────
 
-export type TeamSummary = { id: string; name: string; personal: boolean; role: TeamRole; members: number; plans: number };
+export type TeamSummary = { id: string; name: string; role: TeamRole; members: number; plans: number };
 
-/**
- * The teams this person belongs to. The first time, a team of one is made for them ("My team"), so working alone and working with others are
- * the same thing: they just invite someone later.
- */
-export async function listTeams(userId: string, displayName: string): Promise<TeamSummary[]> {
+/** The teams this person belongs to. Nobody gets one automatically: planning and stations work without any team. */
+export async function listTeams(userId: string): Promise<TeamSummary[]> {
   const sql = await getSql();
-  const have = await sql<{ n: string }>`select count(*)::text as n from team_members where user_id = ${userId}`;
-  if (Number(have[0]?.n ?? 0) === 0) {
-    const t = await sql<{ id: string }>`insert into teams (name, created_by, personal) values (${(displayName ? `${displayName}'s team` : "My team").slice(0, 80)}, ${userId}, true) returning id`;
-    await sql`insert into team_members (team_id, user_id, role) values (${t[0].id}, ${userId}, 'leader')`;
-  }
   return sql<TeamSummary>`
-    select t.id, t.name, t.personal, m.role,
+    select t.id, t.name, m.role,
       (select count(*)::int from team_members x where x.team_id = t.id) as members,
       (select count(*)::int from plans p where p.team_id = t.id) as plans
     from teams t join team_members m on m.team_id = t.id and m.user_id = ${userId}
-    order by t.personal desc, t.created_at`;
+    order by t.created_at`;
 }
 
 export async function createTeam(userId: string, name: string) {
@@ -75,8 +67,6 @@ export async function renameTeam(userId: string, teamId: string, name: string) {
 export async function deleteTeam(userId: string, teamId: string) {
   const sql = await getSql();
   await requireLeader(sql, teamId, userId);
-  const t = await sql<{ personal: boolean }>`select personal from teams where id = ${teamId}`;
-  if (t[0]?.personal) throw new Error("The team that was made for you cannot be deleted. Make another team instead.");
   await sql`delete from teams where id = ${teamId}`;
   await audit(userId, "team.delete", teamId);
 }
@@ -90,7 +80,7 @@ export async function getTeam(userId: string, teamId: string) {
   const sql = await getSql();
   const role = await roleIn(sql, teamId, userId);
   if (!role) return null;
-  const t = await sql<{ id: string; name: string; personal: boolean }>`select id, name, personal from teams where id = ${teamId}`;
+  const t = await sql<{ id: string; name: string }>`select id, name from teams where id = ${teamId}`;
   if (!t[0]) return null;
   const rows = await sql<{ user_id: string; role: TeamRole; skills: string[]; name: string | null; email: string | null }>`
     select m.user_id, m.role, m.skills, p.name, p.email
@@ -157,7 +147,7 @@ export async function setMember(userId: string, teamId: string, target: string, 
 
 async function assertAnotherLeader(sql: Sql, teamId: string, except: string) {
   const o = await sql<{ n: string }>`select count(*)::text as n from team_members where team_id = ${teamId} and role = 'leader' and user_id <> ${except}`;
-  if (Number(o[0]?.n ?? 0) === 0) throw new Error("A team needs at least one leader. Make someone else a leader first.");
+  if (Number(o[0]?.n ?? 0) === 0) throw new Error("A team needs at least one leader. Make someone else a leader first, or delete the team.");
 }
 
 /** A leader removes someone, or anyone leaves by removing themselves. The person's tasks go back to "nobody yet". */
@@ -167,8 +157,6 @@ export async function removeMember(userId: string, teamId: string, target: strin
   const cur = await roleIn(sql, teamId, target);
   if (!cur) return;
   if (cur === "leader") await assertAnotherLeader(sql, teamId, target);
-  const t = await sql<{ personal: boolean; created_by: string }>`select personal, created_by from teams where id = ${teamId}`;
-  if (t[0]?.personal && target === t[0].created_by) throw new Error("This is the team made for you, so you stay in it.");
   await sql`update plan_tasks set assignee_id = null, updated_at = now() where assignee_id = ${target} and plan_id in (select id from plans where team_id = ${teamId})`;
   // Their own plans leave with them: the team does not keep someone's work after they go.
   await sql`update plans set team_id = null where team_id = ${teamId} and user_id = ${target}`;
