@@ -20,6 +20,10 @@
   --color-brand-soft: #e6eeff;
   --color-surface: #ffffff;
   --color-surface-2: #eef3fb;
+  /* The pale band behind the links and downloads on the home page; dark mode makes it a soft grey instead of near-black. */
+  --color-band: #eef3fb;
+  /* The top bar and its menus: the same deep blue as before in light mode, the soft blue-grey of the band in dark mode. */
+  --color-header: #071530;
   --color-panel: #ffffff;
   --color-warn: #b45309;
 }
@@ -51,6 +55,8 @@
   --color-navy: #020a18;
   --color-surface: #06142c;
   --color-surface-2: #07090d;
+  --color-band: #151c28;
+  --color-header: #151c28;
   --color-panel: #06142c;
   --color-warn: #e3b341;
 }

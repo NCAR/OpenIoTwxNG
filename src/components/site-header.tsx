@@ -202,7 +202,7 @@ export function SiteHeader() {
     );
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-navy/95 text-white backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-white/10 bg-header/95 text-white backdrop-blur">
       <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-4">
         <div className="group/logo relative flex shrink-0 items-center">
         <ThemeToggle />

@@ -130,7 +130,7 @@ export function NavDropdown({
           data-state={open ? "open" : "closed"}
           className={cn("nav-panel absolute top-full z-40 pt-2", align === "right" ? "right-0" : "left-0", !open && "pointer-events-none")}
         >
-          <ul id={listId} className="min-w-48 rounded-xl border border-white/10 bg-navy p-1 shadow-xl shadow-black/30">
+          <ul id={listId} className="min-w-48 rounded-xl border border-white/10 bg-header p-1 shadow-xl shadow-black/30">
             {items.map((item) => {
               const here = Boolean(item.to && path === item.to);
               // The page you are on is told apart by a brighter, softly glowing label; the tinted background is only for what the pointer is on.

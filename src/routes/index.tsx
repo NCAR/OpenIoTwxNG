@@ -82,7 +82,7 @@ function Home() {
         </div>
       </section>
 
-      <section id="downloads" className="scroll-mt-16 border-b border-line bg-surface-2">
+      <section id="downloads" className="scroll-mt-16 border-b border-line bg-band">
         <LinkMarquee>
           <div className="mx-auto max-w-5xl px-4 pb-8 pt-1">
             <h2 className="text-2xl">The pages to use, and the files to build from</h2>
