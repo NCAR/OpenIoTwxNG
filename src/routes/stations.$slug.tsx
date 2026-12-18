@@ -125,8 +125,10 @@ function StationPage() {
                 title="Click to add or remove it from the chart, or drag it onto the chart"
                 className={cn("relative cursor-grab rounded-2xl border bg-card p-3 text-left active:cursor-grabbing", on ? "border-2 border-kelp" : "border-line")}
               >
-                {on ? <span className="absolute right-3 top-3 h-3 w-3 rounded-full" style={{ background: colorOf(k) }} aria-hidden /> : null}
-                <p className="text-xs text-muted">{m.label}</p>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 text-xs text-muted">{m.label}</p>
+                  {on ? <span className="mt-0.5 size-3 shrink-0 rounded-full" style={{ background: colorOf(k) }} aria-hidden /> : null}
+                </div>
                 <p className={cn("mt-1 font-display text-2xl tabular-nums", old && "text-muted/60")} title={old ? "Last reading is more than 30 minutes old" : undefined}>
                   {Math.round(x.v * 100) / 100}
                   <span className="ml-1 text-sm text-muted">{m.unit}</span>

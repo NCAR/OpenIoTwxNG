@@ -45,7 +45,7 @@ function signatureHtml(origin: string): string {
   const o = esc(origin);
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:28px;border-top:1px solid #d5dce6;padding-top:16px;width:100%">
 <tr><td style="font-size:13px;line-height:1.5;color:#5b6b69">
-<img src="${o}/email/nsf-ncar.png" width="210" height="61" alt="NSF NCAR, operated by UCAR" style="display:block;border:0;margin-bottom:10px">
+<img src="${o}/email/nsf-ncar.png" width="200" height="59" alt="NSF NCAR, operated by UCAR" style="display:block;border:0;margin-bottom:10px">
 <strong style="color:#1b2b2a">OpenIoTwx</strong><br>
 <a href="${o}" style="color:#1649c9">${o.replace(/^https?:\/\//, "")}</a><br>
 ${ADDRESS.map(esc).join("<br>")}<br>

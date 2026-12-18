@@ -6,17 +6,37 @@ import { buildPlan, configureHref } from "@/lib/wizard/plan";
 import { useDraft } from "@/lib/wizard/store";
 import { cn } from "@/lib/utils";
 import { ThemeSwitchRow, ThemeToggle } from "@/components/theme-toggle";
+import { NavDropdown, type MenuItem } from "@/components/header-menu";
 
-const LINKS = [
-  { to: "/wizard", label: "Wizard" },
-  { to: "/plan", label: "Plan" },
-  { to: "/analysis", label: "Analysis" },
-  { to: "/forecast", label: "Forecast" },
-  { to: "/community", label: "Community" },
-  { to: "/library", label: "Library" },
-  { to: "/map", label: "Map" },
-  { to: "/news", label: "News" },
-] as const;
+// The pages, in three short groups. "Build" is what you do to set a station up, "Explore" is what the network and the weather show,
+// "Learn" is reading. Flash opens the wizard on the plan's board, so its address is decided where the header is drawn.
+type Group = { label: string; items: MenuItem[] };
+const groups = (flash: string): Group[] => [
+  {
+    label: "Build",
+    items: [
+      { label: "Wizard", to: "/wizard" },
+      { label: "Plan", to: "/plan" },
+      { label: "Analysis", to: "/analysis" },
+      { label: "Flash", href: flash },
+    ],
+  },
+  {
+    label: "Explore",
+    items: [
+      { label: "Map", to: "/map" },
+      { label: "Forecast", to: "/forecast" },
+      { label: "Community", to: "/community" },
+    ],
+  },
+  {
+    label: "Learn",
+    items: [
+      { label: "Library", to: "/library" },
+      { label: "News", to: "/news" },
+    ],
+  },
+];
 
 const WORDMARK = "openiotwx/";
 // What the name spells while hovered: a different short phrase about the work each time.
@@ -100,26 +120,33 @@ function AccountNav({ path, stacked = false }: { path: string; stacked?: boolean
         Sign in
       </Link>
     );
+  const out = () => void signOut().catch(() => undefined);
+  if (!stacked) {
+    // One button, so the account never pushes the header past the page's edge.
+    return (
+      <NavDropdown
+        label="My system"
+        path={path}
+        align="right"
+        outlined
+        items={[
+          { label: "My system", to: "/account" },
+          { label: "Teams", to: "/teams" },
+          { label: "Sign out", onSelect: out },
+        ]}
+      />
+    );
+  }
+  const row = "inline-flex min-h-12 w-full items-center rounded-lg border-l-2 px-3 text-base font-medium transition-colors";
   return (
     <>
-      <Link
-        to="/account"
-        className={cn(
-          "inline-flex shrink-0 items-center rounded-lg border border-white/20 font-medium text-white transition-colors hover:bg-white/10",
-          stacked ? "min-h-12 px-3 text-base" : "h-9 px-3.5 text-sm",
-          path === "/account" && "bg-white/10",
-        )}
-      >
+      <Link to="/account" className={cn(row, path === "/account" ? "border-blue-400 bg-white/10 text-white" : "border-transparent text-blue-100/70 hover:text-white")}>
         My system
       </Link>
-      <button
-        type="button"
-        className={cn(
-          "inline-flex shrink-0 items-center rounded-lg font-medium text-blue-100/70 transition-colors hover:bg-white/[0.07] hover:text-white",
-          stacked ? "min-h-12 w-full px-3 text-base" : "h-9 px-3 text-sm",
-        )}
-        onClick={() => void signOut().catch(() => undefined)}
-      >
+      <Link to="/teams" className={cn(row, path.startsWith("/teams") ? "border-blue-400 bg-white/10 text-white" : "border-transparent text-blue-100/70 hover:text-white")}>
+        Teams
+      </Link>
+      <button type="button" className={cn(row, "border-transparent text-blue-100/70 hover:text-white")} onClick={out}>
         Sign out
       </button>
     </>
@@ -159,14 +186,7 @@ export function SiteHeader() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  // Desktop: quiet text links; the current page gets a thin marker on the header's lower edge.
-  const desktopLink = (active: boolean) =>
-    cn(
-      "relative inline-flex h-9 shrink-0 items-center rounded-lg px-3 text-sm font-medium transition-colors",
-      active
-        ? "text-white after:absolute after:inset-x-3 after:-bottom-[14px] after:h-0.5 after:rounded-full after:bg-blue-400"
-        : "text-blue-100/70 hover:bg-white/[0.07] hover:text-white",
-    );
+  const navGroups = groups(flash);
   const mobileLink = (active: boolean) =>
     cn(
       "flex min-h-12 items-center rounded-lg border-l-2 px-3 text-base font-medium transition-colors",
@@ -204,17 +224,9 @@ export function SiteHeader() {
         </div>
 
         <nav aria-label="Primary" className="hidden min-w-0 flex-1 items-center justify-end gap-1 lg:flex">
-          {LINKS.map((item) => {
-            const active = path === item.to;
-            return (
-              <Link key={item.to} to={item.to} className={desktopLink(active)} aria-current={active ? "page" : undefined}>
-                {item.label}
-              </Link>
-            );
-          })}
-          <a href={flash} className={desktopLink(false)}>
-            Flash
-          </a>
+          {navGroups.map((g) => (
+            <NavDropdown key={g.label} label={g.label} items={g.items} path={path} />
+          ))}
           <span aria-hidden="true" className="mx-3 h-5 w-px bg-white/15" />
           <div className="flex items-center gap-1">
             <AccountNav path={path} />
@@ -246,17 +258,22 @@ export function SiteHeader() {
           className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-white/10 px-4 pb-4 pt-2 lg:hidden"
         >
           <div className="mx-auto grid max-w-5xl gap-0.5">
-            {LINKS.map((item) => {
-              const active = path === item.to;
-              return (
-                <Link key={item.to} to={item.to} className={mobileLink(active)} aria-current={active ? "page" : undefined}>
-                  {item.label}
-                </Link>
-              );
-            })}
-            <a href={flash} className={mobileLink(false)}>
-              Flash
-            </a>
+            {navGroups.map((g) => (
+              <div key={g.label} className="mt-2 first:mt-0">
+                <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-blue-100/45">{g.label}</p>
+                {g.items.map((item) =>
+                  item.to ? (
+                    <Link key={item.label} to={item.to} className={mobileLink(path === item.to)} aria-current={path === item.to ? "page" : undefined}>
+                      {item.label}
+                    </Link>
+                  ) : (
+                    <a key={item.label} href={item.href} className={mobileLink(false)}>
+                      {item.label}
+                    </a>
+                  ),
+                )}
+              </div>
+            ))}
             <div className="mt-2 grid gap-0.5 border-t border-white/10 pt-2">
               <ThemeSwitchRow />
               <AccountNav path={path} stacked />

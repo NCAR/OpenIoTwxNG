@@ -5,6 +5,7 @@ import { CopyBlock, Notice, RequireUser, btnGhost, btnPrimary } from "@/componen
 import { TeamBoard } from "@/components/team-board";
 import { confirmDialog } from "@/components/confirm-dialog";
 import { ago, useAsync } from "@/lib/platform/hooks";
+import { SelectBox } from "@/components/select-box";
 import {
   cancelTeamInvite,
   deleteMyTeam,
@@ -119,15 +120,13 @@ function TeamPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {leader ? (
-                    <select
-                      aria-label={`Role of ${m.name}`}
-                      className="min-h-10 rounded-full border border-line bg-paper px-3 text-sm"
+                    <SelectBox
+                      label={`Role of ${m.name}`}
+                      className="min-h-10 w-auto min-w-32 rounded-full px-4 text-sm"
                       value={m.role}
-                      onChange={(e) => void act(() => updateTeamMember({ data: { id, userId: m.userId, role: e.target.value as "leader" | "member" } }))}
-                    >
-                      <option value="member">Member</option>
-                      <option value="leader">Leader</option>
-                    </select>
+                      onChange={(v) => void act(() => updateTeamMember({ data: { id, userId: m.userId, role: v as "leader" | "member" } }))}
+                      options={[{ value: "member", label: "Member", hint: "Takes and ticks tasks" }, { value: "leader", label: "Leader", hint: "Invites and assigns" }]}
+                    />
                   ) : null}
                   {leader || m.you ? (
                     <button
@@ -190,15 +189,13 @@ function TeamPage() {
                   aria-label="Email address to invite"
                   className="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-paper px-4 text-sm"
                 />
-                <select
-                  aria-label="Their role"
-                  className="min-h-11 rounded-full border border-line bg-paper px-3 text-sm"
+                <SelectBox
+                  label="Their role"
+                  className="min-h-11 w-auto min-w-32 rounded-full px-4 text-sm"
                   value={inviteRole}
-                  onChange={(e) => setInviteRole(e.target.value as "member" | "leader")}
-                >
-                  <option value="member">Member</option>
-                  <option value="leader">Leader</option>
-                </select>
+                  onChange={(v) => setInviteRole(v as "member" | "leader")}
+                  options={[{ value: "member", label: "Member", hint: "Takes and ticks tasks" }, { value: "leader", label: "Leader", hint: "Invites and assigns" }]}
+                />
                 <button className={btnPrimary} disabled={busy}>
                   Send invitation
                 </button>
@@ -284,22 +281,17 @@ function TeamPage() {
         </ul>
         {myStations.data?.length ? (
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <label className="text-sm text-muted" htmlFor="add-station">
+            <span className="text-sm text-muted">
               Add one of your stations:
-            </label>
-            <select
-              id="add-station"
-              className="min-h-10 rounded-full border border-line bg-paper px-3 text-sm"
+            </span>
+            <SelectBox
+              label="Add one of your stations"
+              className="min-h-10 w-auto min-w-48 rounded-full px-4 text-sm"
               value=""
-              onChange={(e) => e.target.value && void act(() => shareStationWithTeam({ data: { stationId: e.target.value, teamId: id } }), "Station shared with the team")}
-            >
-              <option value="">Choose a station…</option>
-              {myStations.data.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+              placeholder="Choose a station…"
+              onChange={(v) => v && void act(() => shareStationWithTeam({ data: { stationId: v, teamId: id } }), "Station shared with the team")}
+              options={myStations.data.map((s) => ({ value: s.id, label: s.name }))}
+            />
           </div>
         ) : (
           <p className="mt-4 text-sm text-muted">
@@ -330,22 +322,17 @@ function TeamPage() {
         </div>
         {loose.data?.length ? (
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <label className="text-sm text-muted" htmlFor="add-plan">
+            <span className="text-sm text-muted">
               Add one of your saved plans:
-            </label>
-            <select
-              id="add-plan"
-              className="min-h-10 rounded-full border border-line bg-paper px-3 text-sm"
+            </span>
+            <SelectBox
+              label="Add one of your saved plans"
+              className="min-h-10 w-auto min-w-48 rounded-full px-4 text-sm"
               value=""
-              onChange={(e) => e.target.value && void act(() => movePlanToTeam({ data: { planId: e.target.value, teamId: id } }), "Plan added to the team")}
-            >
-              <option value="">Choose a plan…</option>
-              {loose.data.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+              placeholder="Choose a plan…"
+              onChange={(v) => v && void act(() => movePlanToTeam({ data: { planId: v, teamId: id } }), "Plan added to the team")}
+              options={loose.data.map((p) => ({ value: p.id, label: p.name }))}
+            />
           </div>
         ) : (
           <p className="mt-4 text-sm text-muted">

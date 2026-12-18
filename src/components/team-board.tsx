@@ -4,6 +4,7 @@ import { useAsync } from "@/lib/platform/hooks";
 import { skillForTask, skillLabel, canAssign, canTick } from "@/lib/platform/teams";
 import { TASK_GROUPS } from "@/lib/wizard/plan";
 import { Notice, btnGhost } from "@/components/platform-ui";
+import { SelectBox } from "@/components/select-box";
 import { cn } from "@/lib/utils";
 
 /**
@@ -69,20 +70,20 @@ export function TeamBoard({ planId, onChanged }: { planId: string; onChanged?: (
                       </div>
                       <div className="shrink-0 text-right text-sm">
                         {leader ? (
-                          <select
-                            aria-label={`Who does: ${t.label}`}
-                            className="min-h-10 max-w-44 rounded-full border border-line bg-paper px-3 text-sm"
-                            value={t.assignee ?? ""}
-                            onChange={(e) => void act(() => assignPlanTask({ data: { planId, taskId: t.id, assignee: e.target.value || null } }))}
-                          >
-                            <option value="">Nobody yet</option>
-                            {options.map((p) => (
-                              <option key={p.userId} value={p.userId}>
-                                {p.name}
-                                {need && p.skills.includes(need) ? ` (${skillLabel(need).toLowerCase()})` : ""}
-                              </option>
-                            ))}
-                          </select>
+                          <SelectBox
+                            label={`Who does: ${t.label}`}
+                            className="min-h-10 w-auto min-w-36 max-w-52 rounded-full px-4 text-sm"
+                            value={t.assignee ?? "none"}
+                            onChange={(v) => void act(() => assignPlanTask({ data: { planId, taskId: t.id, assignee: v === "none" ? null : v } }))}
+                            options={[
+                              { value: "none", label: "Nobody yet" },
+                              ...options.map((p) => ({
+                                value: p.userId,
+                                label: p.name,
+                                hint: need && p.skills.includes(need) ? `Has ${skillLabel(need).toLowerCase()}` : undefined,
+                              })),
+                            ]}
+                          />
                         ) : t.assignee ? (
                           <span className={cn(t.assignee === b.you && "font-medium text-kelp-deep")}>{t.assignee === b.you ? "You" : nameOf(t.assignee)}</span>
                         ) : (

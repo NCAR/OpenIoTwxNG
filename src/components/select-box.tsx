@@ -16,14 +16,22 @@ export type SelectOption = {
  */
 export function SelectBox({
   value,
+  defaultValue,
   onChange,
+  name,
+  required,
   options,
   label,
   placeholder = "Choose…",
   className,
 }: {
-  value: string | undefined;
-  onChange: (value: string) => void;
+  value?: string | undefined;
+  /** Without `value`, the box keeps its own choice, starting from this one: for forms read with FormData. */
+  defaultValue?: string;
+  onChange?: (value: string) => void;
+  /** Gives a form field of this name (the browser submits the chosen value). */
+  name?: string;
+  required?: boolean;
   options: SelectOption[];
   /** Read by screen readers; the visible label sits next to the control. */
   label: string;
@@ -31,7 +39,7 @@ export function SelectBox({
   className?: string;
 }) {
   return (
-    <Select.Root value={value} onValueChange={onChange}>
+    <Select.Root value={value} defaultValue={defaultValue} onValueChange={onChange} name={name} required={required}>
       <Select.Trigger
         aria-label={label}
         className={cn(

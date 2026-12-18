@@ -24,6 +24,7 @@ import {
 } from "@/lib/platform/federation-api";
 import { LEAD_CHOICES } from "@/lib/platform/federation";
 import { ago, useAsync } from "@/lib/platform/hooks";
+import { SelectBox } from "@/components/select-box";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/federation")({
@@ -271,13 +272,14 @@ function Requests({ projects }: { projects: PublicProject[] }) {
         <h2 className="font-display text-2xl">Ask for a regional forecast</h2>
         <p className="mt-1 text-sm text-muted">Pick a box on the map (up to 20° each way). The project picks it up, volunteers' computers run it, and the checked summary appears below.</p>
         <form onSubmit={request} className="mt-3 grid gap-2 rounded-2xl border border-line bg-card p-4">
-          <select name="project" required aria-label="Project" className={field}>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+          <SelectBox
+            name="project"
+            required
+            label="Project"
+            className="max-w-none min-h-11 rounded-full px-4 text-sm"
+            defaultValue={projects[0]?.id}
+            options={projects.map((p) => ({ value: p.id, label: p.name }))}
+          />
           <input name="region" required maxLength={80} placeholder="Name of the region" aria-label="Name of the region" className={field} />
           <div className="grid grid-cols-2 gap-2">
             {(["west", "south", "east", "north"] as const).map((k) => (
@@ -285,13 +287,13 @@ function Requests({ projects }: { projects: PublicProject[] }) {
             ))}
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <select name="lead" aria-label="How far ahead" defaultValue={168} className={field}>
-              {LEAD_CHOICES.map((h) => (
-                <option key={h} value={h}>
-                  {h / 24} days ahead
-                </option>
-              ))}
-            </select>
+            <SelectBox
+              name="lead"
+              label="How far ahead"
+              className="max-w-none min-h-11 rounded-full px-4 text-sm"
+              defaultValue="168"
+              options={LEAD_CHOICES.map((h) => ({ value: String(h), label: `${h / 24} days ahead` }))}
+            />
             <input name="members" type="number" min={1} max={50} defaultValue={10} aria-label="Number of forecast variations" className={field} />
           </div>
           <p className="text-xs text-muted">More variations give a better picture of how sure the forecast is, and take more volunteer time.</p>
@@ -341,13 +343,14 @@ function Requests({ projects }: { projects: PublicProject[] }) {
           Say which project your computer will help. You then add the project in the free BOINC program on that computer. It only works when the computer is idle.
         </p>
         <form onSubmit={join} className="mt-3 grid gap-2 rounded-2xl border border-line bg-card p-4">
-          <select name="project" required aria-label="Project" className={field}>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+          <SelectBox
+            name="project"
+            required
+            label="Project"
+            className="max-w-none min-h-11 rounded-full px-4 text-sm"
+            defaultValue={projects[0]?.id}
+            options={projects.map((p) => ({ value: p.id, label: p.name }))}
+          />
           <input name="label" maxLength={60} placeholder="Name of the computer, for example library laptop" aria-label="Name of the computer" className={field} />
           <button className={btnPrimary}>List my computer</button>
         </form>
@@ -470,10 +473,16 @@ function Projects({ onChanged }: { onChanged: () => void }) {
       <form onSubmit={add} className="mt-3 grid gap-2 sm:grid-cols-2">
         <input name="name" required minLength={2} maxLength={80} placeholder="Project name" aria-label="Project name" className={field} />
         <input name="url" required placeholder="https://project.example.org" aria-label="Project server address" className={field} />
-        <select name="kind" aria-label="Kind" className={field}>
-          <option value="credit-boinc">CREDIT on BOINC</option>
-          <option value="boinc-central">BOINC central</option>
-        </select>
+        <SelectBox
+          name="kind"
+          label="Kind"
+          className="max-w-none min-h-11 rounded-full px-4 text-sm"
+          defaultValue="credit-boinc"
+          options={[
+            { value: "credit-boinc", label: "CREDIT on BOINC", hint: "Forecast projects on volunteer computers" },
+            { value: "boinc-central", label: "BOINC central", hint: "A general BOINC project server" },
+          ]}
+        />
         <input name="region" maxLength={80} placeholder="Region it serves (optional)" aria-label="Region" className={field} />
         <input name="description" maxLength={400} placeholder="One line about the project" aria-label="Description" className={cn(field, "sm:col-span-2")} />
         <button className={cn(btnGhost, "sm:col-span-2")} disabled={busy}>
