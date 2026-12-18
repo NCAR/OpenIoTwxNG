@@ -318,7 +318,7 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   return (
-    <footer className="mt-16 bg-navy text-blue-100/80">
+    <footer className="mt-16 bg-header text-blue-100/80">
       <div className="mx-auto flex max-w-5xl flex-col gap-2 px-4 py-8 text-sm sm:flex-row sm:items-center sm:justify-between">
         <p>An open source NSF NCAR community project. Data sharing stays a choice, and the infrastructure is yours to run.</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1">

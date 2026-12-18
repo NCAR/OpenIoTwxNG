@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createMailGate } from "./mail-gate.ts";
-import { cleanName, passwordChangedMail, resetMail, safeLink, teamInviteMail, verificationMail } from "./messages.ts";
+import { cleanName, passwordChangedMail, resetMail, safeLink, supportReplyMail, teamInviteMail, verificationMail } from "./messages.ts";
 
 const URL_OK = "https://openiotwx.k8s.ucar.edu/api/auth/verify-email?token=abc.def.ghi&callbackURL=%2Faccount%3Fverified%3D1";
 
@@ -130,5 +130,23 @@ describe("the shared look of every email", () => {
   it("the signature follows the link's own site, so a test or staging site does not point at the live one", () => {
     const m = teamInviteMail({ team: "x", url: "https://staging.example.org/join/abc_DEF-123456789012345", days: 14 });
     assert.match(m.html, /src="https:\/\/staging\.example\.org\/email\/nsf-ncar\.png"/);
+  });
+});
+
+describe("the answer to a support message", () => {
+  it("quotes the original, escapes everything, and carries the signature", () => {
+    const m = supportReplyMail({ name: "Sam <b>", body: "Try <script>alert(1)</script>\nthen reboot.", original: "It stopped.\nWhy?", topic: "A station problem", sent: "2026-12-17T20:00:00Z" });
+    assert.equal(m.subject, "Re: A station problem");
+    assert.ok(!m.html.includes("<script>") && !m.html.includes("<b>"));
+    assert.match(m.html, /Try &lt;script&gt;/);
+    assert.match(m.text, /> It stopped\.\n> Why\?/);
+    assert.match(m.text, /you wrote/);
+    assert.match(m.html, /nsf-ncar\.png/);
+    assert.match(m.text, /Contact support: https:\/\/openiotwx\.k8s\.ucar\.edu\/contact/);
+  });
+  it("never lets a line break into the subject", () => {
+    const m = supportReplyMail({ body: "ok", original: "x", topic: "Bad\r\nBcc: x@y.org" });
+    assert.ok(!/[\r\n]/.test(m.subject.replace(/\s+/g, " ")) || !m.subject.includes("\n"));
+    assert.ok(!m.subject.includes("\n") && !m.subject.includes("\r"));
   });
 });

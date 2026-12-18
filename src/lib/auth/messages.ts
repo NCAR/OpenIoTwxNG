@@ -175,3 +175,37 @@ ${signatureText(originOf(link))}`,
       "If you were not expecting this, ignore this message. Nothing happens unless the link is opened."),
   };
 }
+
+/**
+ * An answer from the support team to someone who wrote through the contact page. The admin's text goes in as plain text (escaped, line breaks
+ * kept), then the person's own message quoted underneath so the thread reads on its own, then the same signature as every other message.
+ */
+export function supportReplyMail(i: { name?: string | null; body: string; original: string; topic: string; sent?: string; origin?: string }): AuthMail {
+  const name = cleanName(i.name);
+  const origin = originOf(i.origin);
+  const body = i.body.trim();
+  const original = i.original.trim();
+  const when = i.sent ? new Date(i.sent).toUTCString() : "";
+  const quote = original.split("\n").map((l) => `> ${l}`).join("\n");
+  const topic = cleanName(i.topic) || "your message";
+  return {
+    subject: `Re: ${topic}`.slice(0, 120),
+    text: `${hello(name)}
+
+${body}
+
+${when ? `On ${when} you wrote:` : "You wrote:"}
+${quote}
+
+${signatureText(origin)}`,
+    html: `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:32rem;margin:0 auto;padding:16px;color:#1b2b2a">
+<p>${helloHtml(name)}</p>
+<div style="white-space:pre-wrap">${esc(body)}</div>
+<div style="margin:24px 0 0;padding:8px 14px;border-left:3px solid #c5d0e6;color:#5b6b69;font-size:13px">
+<p style="margin:0 0 4px">${when ? `On ${esc(when)} you wrote:` : "You wrote:"}</p>
+<div style="white-space:pre-wrap">${esc(original)}</div>
+</div>
+${signatureHtml(origin)}
+</div>`,
+  };
+}

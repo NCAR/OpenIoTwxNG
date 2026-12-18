@@ -77,3 +77,14 @@ What the tests do not cover: delivery through a real mail provider (the test SMT
 | `src/lib/support/api.ts` | server functions for the page and the console |
 | `src/routes/contact.tsx` | the page |
 | `src/components/support-admin.tsx` | the console tab |
+
+## Answering from the admin console
+
+In the admin console, Support tab, each message has a **Reply** button. It opens a box for the answer, with optional attachments and a tick to mark the message handled when the answer goes out.
+
+- **Who it comes from.** The site's own no-reply address (`SUPPORT_FROM`, on CIRRUS `openiotwx-no-reply@ucar.edu`), sent to the address the person gave on the contact page. The email has the same signature as the other site emails and quotes their message underneath.
+- **If they answer.** The Reply-To is the support address (set above). With none set the box says so: an answer to a no-reply address reaches nobody.
+- **Attachments.** Up to 3 files, 2 MB each and 5 MB together; pdf, images (png, jpg, gif, webp), txt, csv, md, json, zip and Office files (docx, xlsx, pptx). The file type is decided by the server from the name, never taken from the browser, and a name is cleaned of folders, quotes and control characters. Files are sent and not stored; the thread keeps only their names and sizes.
+- **Saved only when sent.** If the mail server refuses, the admin sees the reason and the draft stays in the box. Without a mail server the Reply button is off.
+- **The thread.** Answers appear under the message (who answered, when, the text, the file names) and are kept in `support_replies` (migration `0018`). Sending is recorded in the audit log.
+- **Trying it without sending.** `SMTP_URL=json:` builds each message and sends it nowhere (`npm run smoke:support` uses it).

@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { btnGhost, btnPrimary } from "@/components/platform-ui";
+import { SelectBox } from "@/components/select-box";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { LIMITS, SUPPORT_TOPICS, TOPIC_IDS, supportMailto, validateSupport, type SupportInput } from "@/lib/support/info";
 import { sendSupport, supportInfo } from "@/lib/support/api";
@@ -124,14 +125,14 @@ function ContactPage() {
             </div>
             <label className="grid gap-1 text-sm">
               What is it about?
-              <select id="contact-topic" name="topic" value={form.topic} onChange={set("topic")} aria-invalid={Boolean(errors.topic)} className={cn(field, errors.topic && "border-copper")}>
-                <option value="">Choose one…</option>
-                {SUPPORT_TOPICS.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
+              <SelectBox
+                label="What is it about?"
+                className={cn("max-w-none min-h-11 text-sm", errors.topic && "border-copper")}
+                value={form.topic}
+                placeholder="Choose one…"
+                onChange={(v) => set("topic")({ target: { value: v } })}
+                options={SUPPORT_TOPICS.map((t) => ({ value: t.id, label: t.label }))}
+              />
               {errors.topic ? <span role="alert" className="text-xs text-copper">{errors.topic}</span> : null}
             </label>
             <label className="grid gap-1 text-sm">

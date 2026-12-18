@@ -17,6 +17,7 @@
     "lint": "eslint .",
     "smoke:federation": "node scripts/smoke/run.mjs scripts/smoke/federation.smoke.ts",
     "smoke:news": "node scripts/smoke/run.mjs scripts/smoke/news.smoke.ts",
+    "smoke:support": "node scripts/smoke/run.mjs scripts/smoke/support.smoke.ts",
     "smoke:teams": "node scripts/smoke/run.mjs scripts/smoke/teams.smoke.ts",
     "e2e": "node scripts/e2e-platform.mjs && node scripts/e2e-admin.mjs",
     "e2e:email": "node scripts/e2e-email.mjs",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LIMITS, createRateLimiter, oneLine, supportMailto, validateSupport } from "./info.ts";
+import { LIMITS, REPLY_LIMITS, cleanFileName, createRateLimiter, oneLine, supportMailto, validateReply, validateSupport } from "./info.ts";
 import { composeMail, type StoredMessage } from "./mail.ts";
 
 const good = { name: "Sam", email: "sam@example.org", topic: "station", message: "My station stopped reporting last night." };
@@ -80,4 +80,26 @@ test("the rate limiter allows a few, then waits, then forgives", () => {
 test("supportMailto builds a link", () => {
   assert.equal(supportMailto("help@example.test"), "mailto:help@example.test");
   assert.equal(supportMailto("help@example.test", "Re: A problem"), "mailto:help@example.test?subject=Re%3A%20A%20problem");
+});
+
+test("an answer needs text, and attachments are limited by type, size and number", () => {
+  const ok = { name: "guide.pdf", size: 1000 };
+  assert.equal(validateReply("Here is the guide.", [ok]), null);
+  assert.match(validateReply("   ", [])!, /Write your answer/);
+  assert.match(validateReply("x".repeat(REPLY_LIMITS.bodyMax + 1), [])!, /too long/);
+  assert.match(validateReply("hi", [ok, ok, ok, ok])!, /At most 3 files/);
+  assert.match(validateReply("hi", [{ name: "run.exe", size: 10 }])!, /not a type/);
+  assert.match(validateReply("hi", [{ name: "noextension", size: 10 }])!, /not a type/);
+  assert.match(validateReply("hi", [{ name: "empty.txt", size: 0 }])!, /empty/);
+  assert.match(validateReply("hi", [{ name: "big.zip", size: REPLY_LIMITS.fileBytes + 1 }])!, /larger than 2 MB/);
+  const three = Math.floor(REPLY_LIMITS.fileBytes * 0.95);
+  assert.match(validateReply("hi", [{ name: "a.zip", size: three }, { name: "b.zip", size: three }, { name: "c.zip", size: three }])!, /together/);
+});
+
+test("a file name is made safe for an email header", () => {
+  assert.equal(cleanFileName("C:\\Users\\me\\report.pdf"), "report.pdf");
+  assert.equal(cleanFileName("../../etc/passwd.txt"), "passwd.txt");
+  assert.equal(cleanFileName('bad"name\r\nBcc: x@y.org.pdf'), "bad name Bcc x@y.org.pdf");
+  assert.ok(cleanFileName("a".repeat(300) + ".pdf").length <= REPLY_LIMITS.nameMax);
+  assert.ok(cleanFileName("a".repeat(300) + ".pdf").endsWith(".pdf"));
 });

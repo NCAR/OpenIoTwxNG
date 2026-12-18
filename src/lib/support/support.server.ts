@@ -11,9 +11,10 @@ import { getRequest } from "@tanstack/react-start/server";
 import nodemailer from "nodemailer";
 import { getSql } from "@/lib/db";
 import { audit } from "@/lib/platform/service.server";
-import { LIMITS, createRateLimiter, oneLine, validateSupport, type SupportInput } from "./info";
-import { fromAddress, smtpOptions } from "@/lib/mail.server";
-import { composeMail, type StoredMessage } from "./mail";
+import { ATTACHMENT_TYPES, LIMITS, REPLY_LIMITS, attachmentExt, cleanFileName, createRateLimiter, oneLine, validateReply, validateSupport, type SupportInput } from "./info";
+import { deliver, fromAddress, smtpOptions } from "@/lib/mail.server";
+import { supportReplyMail } from "@/lib/auth/messages";
+import { composeMail, topicLabel, type StoredMessage } from "./mail";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SETTINGS_KEY = "support_email";
@@ -117,17 +118,73 @@ export async function submitMessage(input: SendInput, userId: string | null): Pr
 
 // ── The admin inbox ─────────────────────────────────────────────────────────
 
-export type InboxRow = StoredMessage & { status: "new" | "handled"; emailed: boolean; email_error: string };
+export type ReplyRow = { id: string; created_at: string; body: string; sent_by_name: string; files: { name: string; size: number }[] };
+export type InboxRow = StoredMessage & { status: "new" | "handled"; emailed: boolean; email_error: string; replies: ReplyRow[] };
 
 export async function listMessages(limit = 300) {
   const sql = await getSql();
-  const rows = await sql.query<InboxRow>(
+  const rows = await sql.query<Omit<InboxRow, "replies">>(
     `select id, created_at, name, email, topic, message, user_id, page, status, emailed, email_error
      from support_messages order by created_at desc limit $1`,
     [limit],
   );
+  const replies = rows.length
+    ? await sql.query<ReplyRow & { message_id: string }>(
+        `select r.id, r.message_id, r.created_at, r.body, r.files, coalesce(p.name, '') as sent_by_name
+         from support_replies r left join profiles p on p.user_id = r.sent_by
+         where r.message_id = any($1::uuid[]) order by r.created_at`,
+        [rows.map((r) => r.id)],
+      )
+    : [];
+  const byMessage = new Map<string, ReplyRow[]>();
+  for (const r of replies) byMessage.set(r.message_id, [...(byMessage.get(r.message_id) ?? []), { id: r.id, created_at: r.created_at, body: r.body, sent_by_name: r.sent_by_name, files: r.files }]);
   const [{ n }] = await sql.query<{ n: string }>("select count(*)::text as n from support_messages where status = 'new'");
-  return { messages: rows, newCount: Number(n), address: await getSupportAddress(), smtp: smtpOptions() !== null };
+  const messages: InboxRow[] = rows.map((r) => ({ ...r, replies: byMessage.get(r.id) ?? [] }));
+  return { messages, newCount: Number(n), address: await getSupportAddress(), smtp: smtpOptions() !== null, from: fromAddress() };
+}
+
+export type ReplyInput = { id: string; body: string; markHandled: boolean; files: { name: string; data: string }[] };
+
+/**
+ * Answer a support message by email, from the site's no-reply address, with the support address (if one is set) as Reply-To so the
+ * person's answer reaches people. Nothing is saved unless the email was handed to the mail server, so a failed send leaves the draft to retry.
+ */
+export async function replyToMessage(actorId: string, input: ReplyInput) {
+  const sql = await getSql();
+  const [m] = await sql.query<StoredMessage>("select id, created_at, name, email, topic, message, user_id, page from support_messages where id = $1", [input.id]);
+  if (!m) throw new Error("That message no longer exists.");
+  if (!EMAIL.test(m.email)) throw new Error("The address on that message does not look right, so it cannot be answered by email.");
+
+  // Decode first, then judge the real sizes: the numbers the browser reports are not trusted.
+  const decoded = input.files.map((f) => {
+    const name = cleanFileName(f.name);
+    return { name, buf: Buffer.from(f.data, "base64") };
+  });
+  const problem = validateReply(input.body, decoded.map((f) => ({ name: f.name, size: f.buf.length })));
+  if (problem) throw new Error(problem);
+  if (!smtpOptions()) throw new Error("Email sending is not set up on the server, so the answer cannot be sent.");
+
+  const support = (await getSupportAddress()).email;
+  const mail = supportReplyMail({ name: m.name, body: input.body, original: m.message, topic: topicLabel(m.topic), sent: m.created_at });
+  const sent = await deliver({
+    to: oneLine(m.email, LIMITS.email),
+    subject: mail.subject,
+    text: mail.text,
+    html: mail.html,
+    ...(support ? { replyTo: support } : {}),
+    attachments: decoded.map((f) => ({ filename: f.name, content: f.buf, contentType: ATTACHMENT_TYPES[attachmentExt(f.name)] })),
+  });
+  if (!sent.ok) throw new Error(`Not sent: ${sent.error}`);
+
+  await sql.query("insert into support_replies (message_id, sent_by, body, files) values ($1, $2, $3, $4::jsonb)", [
+    m.id,
+    actorId,
+    input.body.trim().slice(0, REPLY_LIMITS.bodyMax),
+    JSON.stringify(decoded.map((f) => ({ name: f.name, size: f.buf.length }))),
+  ]);
+  if (input.markHandled) await sql.query("update support_messages set status = 'handled' where id = $1", [m.id]);
+  await audit(actorId, "support.reply", m.id, { files: decoded.length });
+  return { ok: true as const, replyTo: support };
 }
 
 export async function setStatus(actorId: string, id: string, status: "new" | "handled") {

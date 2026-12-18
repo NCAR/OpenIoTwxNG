@@ -66,3 +66,55 @@ export function createRateLimiter(rules: { windowMs: number; max: number }[], no
     },
   };
 }
+
+// ── Replies from the admin console ──────────────────────────────────────────
+
+export const REPLY_LIMITS = { bodyMax: 5000, files: 3, fileBytes: 2 * 1024 * 1024, totalBytes: 5 * 1024 * 1024, nameMax: 100 } as const;
+
+/** What may be attached, and the type it is sent as. The type comes from here, never from the browser. */
+export const ATTACHMENT_TYPES: Record<string, string> = {
+  pdf: "application/pdf",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  txt: "text/plain",
+  csv: "text/csv",
+  md: "text/markdown",
+  json: "application/json",
+  zip: "application/zip",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+};
+
+/** A file name that is safe in an email header: no folders, no control characters or quotes, not absurdly long. Empty when nothing is left. */
+export function cleanFileName(name: string): string {
+  // eslint-disable-next-line no-control-regex
+  const base = String(name ?? "").split(/[\\/]/).pop()!.replace(/[\u0000-\u001f\u007f"<>:*?|]+/g, " ").replace(/\s+/g, " ").trim();
+  if (base.length <= REPLY_LIMITS.nameMax) return base;
+  const dot = base.lastIndexOf(".");
+  const ext = dot > 0 ? base.slice(dot) : "";
+  return base.slice(0, REPLY_LIMITS.nameMax - ext.length) + ext;
+}
+
+export const attachmentExt = (name: string) => cleanFileName(name).split(".").pop()?.toLowerCase() ?? "";
+
+/** Is this reply fine to send? Returns the problem in plain words, or null. */
+export function validateReply(body: string, files: { name: string; size: number }[]): string | null {
+  const text = body.trim();
+  if (!text) return "Write your answer first.";
+  if (text.length > REPLY_LIMITS.bodyMax) return `The answer is too long (at most ${REPLY_LIMITS.bodyMax} characters).`;
+  if (files.length > REPLY_LIMITS.files) return `At most ${REPLY_LIMITS.files} files can go with one answer.`;
+  let total = 0;
+  for (const f of files) {
+    const name = cleanFileName(f.name);
+    if (!name || !(attachmentExt(name) in ATTACHMENT_TYPES)) return `"${name || "That file"}" is not a type that can be attached (pdf, images, text, csv, zip and Office files can).`;
+    if (f.size <= 0) return `"${name}" is empty.`;
+    if (f.size > REPLY_LIMITS.fileBytes) return `"${name}" is larger than ${REPLY_LIMITS.fileBytes / 1024 / 1024} MB.`;
+    total += f.size;
+  }
+  if (total > REPLY_LIMITS.totalBytes) return `The files together are larger than ${REPLY_LIMITS.totalBytes / 1024 / 1024} MB.`;
+  return null;
+}

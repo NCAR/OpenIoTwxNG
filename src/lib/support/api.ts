@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { adminMiddleware } from "@/lib/platform/middleware";
-import { LIMITS } from "./info";
+import { LIMITS, REPLY_LIMITS } from "./info";
 
 /** The address shown on /contact. Public: it is meant to be seen. Null when none is set. */
 export const supportInfo = createServerFn({ method: "GET" }).handler(async () => {
@@ -48,6 +48,21 @@ export const supportAdminSetStatus = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     await (await import("./support.server")).setStatus(context.profile.userId, data.id, data.status);
   });
+
+/** Answer a message by email from the no-reply address. Files travel as base64; the server decodes and checks them. */
+export const supportAdminReply = createServerFn({ method: "POST" })
+  .middleware([adminMiddleware])
+  .validator(
+    z.object({
+      id: z.string().uuid(),
+      body: z.string().max(REPLY_LIMITS.bodyMax * 2),
+      markHandled: z.boolean(),
+      files: z
+        .array(z.object({ name: z.string().max(300), data: z.string().max(Math.ceil((REPLY_LIMITS.fileBytes * 4) / 3) + 16) }))
+        .max(REPLY_LIMITS.files),
+    }),
+  )
+  .handler(async ({ context, data }) => (await import("./support.server")).replyToMessage(context.profile.userId, data));
 
 export const supportAdminDelete = createServerFn({ method: "POST" })
   .middleware([adminMiddleware])
