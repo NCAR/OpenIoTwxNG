@@ -112,16 +112,6 @@ function AccountNav({ path, stacked = false }: { path: string; stacked?: boolean
       >
         My system
       </Link>
-      <Link
-        to="/teams"
-        className={cn(
-          "inline-flex shrink-0 items-center rounded-lg border border-white/20 font-medium text-white transition-colors hover:bg-white/10",
-          stacked ? "min-h-12 px-3 text-base" : "h-9 px-3.5 text-sm",
-          path.startsWith("/teams") && "bg-white/10",
-        )}
-      >
-        Teams
-      </Link>
       <button
         type="button"
         className={cn(
