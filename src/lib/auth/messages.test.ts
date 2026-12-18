@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createMailGate } from "./mail-gate.ts";
-import { cleanName, resetMail, safeLink, teamInviteMail, verificationMail } from "./messages.ts";
+import { cleanName, passwordChangedMail, resetMail, safeLink, teamInviteMail, verificationMail } from "./messages.ts";
 
 const URL_OK = "https://openiotwx.k8s.ucar.edu/api/auth/verify-email?token=abc.def.ghi&callbackURL=%2Faccount%3Fverified%3D1";
 
@@ -102,4 +102,33 @@ it("names are escaped, the link is the only secret, and non-web links are refuse
   assert.match(m.text, /14 days/);
   assert.throws(() => teamInviteMail({ team: "x", url: "javascript:alert(1)", days: 14 }));
 });
+});
+
+describe("the shared look of every email", () => {
+  const url = "https://openiotwx.k8s.ucar.edu/join/abc_DEF-123456789012345";
+  const mails = [
+    teamInviteMail({ team: "x", url, days: 14 }),
+    verificationMail({ url, minutes: 60 }),
+    resetMail({ url, minutes: 60 }),
+    passwordChangedMail({}),
+  ];
+  it("every message has the signature, in the page and in the plain text", () => {
+    for (const m of mails) {
+      assert.match(m.html, /src="https:\/\/openiotwx\.k8s\.ucar\.edu\/email\/nsf-ncar\.png"/);
+      assert.match(m.html, /1850 Table Mesa Drive/);
+      assert.match(m.html, /href="https:\/\/openiotwx\.k8s\.ucar\.edu\/contact"/);
+      assert.match(m.text, /OpenIoTwx\nhttps:\/\/openiotwx\.k8s\.ucar\.edu\n/);
+      assert.match(m.text, /Boulder, CO 80305/);
+      assert.match(m.text, /openiotwx\.k8s\.ucar\.edu\/contact/);
+    }
+  });
+  it("the button is blue, not green", () => {
+    const m = teamInviteMail({ team: "x", url, days: 14 });
+    assert.match(m.html, /background:#1649c9/);
+    assert.ok(!m.html.includes("#1f6f5c"));
+  });
+  it("the signature follows the link's own site, so a test or staging site does not point at the live one", () => {
+    const m = teamInviteMail({ team: "x", url: "https://staging.example.org/join/abc_DEF-123456789012345", days: 14 });
+    assert.match(m.html, /src="https:\/\/staging\.example\.org\/email\/nsf-ncar\.png"/);
+  });
 });

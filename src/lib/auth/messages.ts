@@ -28,12 +28,45 @@ const helloHtml = (name: string) => (name ? `Hi ${esc(name)},` : "Hello,");
 
 const duration = (minutes: number) => (minutes % 60 === 0 ? `${minutes / 60} hour${minutes === 60 ? "" : "s"}` : `${minutes} minutes`);
 
-function frame(bodyHtml: string, link: string, button: string): string {
+// Where the site lives, for the logo and links in the signature. Taken from the message's own link when it has one.
+const LIVE_SITE = "https://openiotwx.k8s.ucar.edu";
+function originOf(url?: string): string {
+  try {
+    return url ? new URL(safeLink(url)).origin : LIVE_SITE;
+  } catch {
+    return LIVE_SITE;
+  }
+}
+
+const ADDRESS = ["NCAR Mesa Lab", "1850 Table Mesa Drive", "Boulder, CO 80305"];
+
+/** The same signature on every message: the NSF NCAR logo, the project, its address, and the support page. */
+function signatureHtml(origin: string): string {
+  const o = esc(origin);
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:28px;border-top:1px solid #d5dce6;padding-top:16px;width:100%">
+<tr><td style="font-size:13px;line-height:1.5;color:#5b6b69">
+<img src="${o}/email/nsf-ncar.png" width="210" height="61" alt="NSF NCAR, operated by UCAR" style="display:block;border:0;margin-bottom:10px">
+<strong style="color:#1b2b2a">OpenIoTwx</strong><br>
+<a href="${o}" style="color:#1649c9">${o.replace(/^https?:\/\//, "")}</a><br>
+${ADDRESS.map(esc).join("<br>")}<br>
+<span style="display:block;margin-top:8px">Any questions? <a href="${o}/contact" style="color:#1649c9">Contact support</a>.</span>
+</td></tr></table>`;
+}
+
+function signatureText(origin: string): string {
+  return `OpenIoTwx
+${origin}
+${ADDRESS.join(", ")}
+Any questions? Contact support: ${origin}/contact
+`;
+}
+
+function frame(bodyHtml: string, link: string, button: string, note = ""): string {
   return `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:32rem;margin:0 auto;padding:16px;color:#1b2b2a">
 ${bodyHtml}
-<p style="margin:24px 0"><a href="${esc(link)}" style="background:#1f6f5c;color:#ffffff;padding:12px 22px;border-radius:999px;text-decoration:none;display:inline-block">${esc(button)}</a></p>
+<p style="margin:24px 0"><a href="${esc(link)}" style="background:#1649c9;color:#ffffff;padding:12px 22px;border-radius:999px;text-decoration:none;display:inline-block">${esc(button)}</a></p>
 <p style="font-size:13px;color:#5b6b69">Or paste this address into your browser:<br><span style="word-break:break-all">${esc(link)}</span></p>
-<p style="font-size:13px;color:#5b6b69">OpenIoTwx, the open weather station network.</p>
+${note ? `<p style="font-size:13px;color:#5b6b69">${esc(note)}</p>\n` : ""}${signatureHtml(originOf(link))}
 </div>`;
 }
 
@@ -53,15 +86,14 @@ Until you do, you can sign in and plan your system, but you cannot register stat
 
 If you did not create an account, you can ignore this message. Nothing happens unless the link is opened.
 
-OpenIoTwx, the open weather station network.
-`,
+${signatureText(originOf(link))}`,
     html: frame(
       `<p>${helloHtml(name)}</p>
 <p>Thanks for creating an OpenIoTwx account. Please confirm that this is your email address. The link works for ${esc(valid)}.</p>
 <p>Until you do, you can sign in and plan your system, but you cannot register stations.</p>`,
       link,
       "Confirm my email address",
-    ).replace("</div>", `<p style="font-size:13px;color:#5b6b69">If you did not create an account, ignore this message. Nothing happens unless the link is opened.</p>\n</div>`),
+      "If you did not create an account, ignore this message. Nothing happens unless the link is opened."),
   };
 }
 
@@ -80,19 +112,18 @@ ${link}
 If you did not ask for this, ignore this message: your password has not changed and nobody can use the link without this email.
 Setting a new password signs you out everywhere. If your account uses two-step sign-in, that stays on.
 
-OpenIoTwx, the open weather station network.
-`,
+${signatureText(originOf(link))}`,
     html: frame(
       `<p>${helloHtml(name)}</p>
 <p>Someone asked to reset the password of your OpenIoTwx account. To choose a new one, use the button below. The link works once, for ${esc(valid)}.</p>
 <p>Setting a new password signs you out everywhere. If your account uses two-step sign-in, that stays on.</p>`,
       link,
       "Choose a new password",
-    ).replace("</div>", `<p style="font-size:13px;color:#5b6b69">If you did not ask for this, ignore this message: your password has not changed.</p>\n</div>`),
+      "If you did not ask for this, ignore this message: your password has not changed."),
   };
 }
 
-/** After a password was reset: a notice with no link in it, so a stolen mailbox cannot use it for anything. */
+/** After a password was reset: a notice with no secret link in it, so a stolen mailbox cannot use it for anything. */
 export function passwordChangedMail(i: { name?: string | null }): AuthMail {
   const name = cleanName(i.name);
   return {
@@ -103,13 +134,12 @@ The password of your OpenIoTwx account was just changed using a reset link, and 
 
 If that was you, there is nothing to do. If it was not, use "Forgot your password?" on the sign-in page to choose a new one right away, and tell us through the contact page.
 
-OpenIoTwx, the open weather station network.
-`,
+${signatureText(originOf())}`,
     html: `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:32rem;margin:0 auto;padding:16px;color:#1b2b2a">
 <p>${helloHtml(name)}</p>
 <p>The password of your OpenIoTwx account was just changed using a reset link, and every session was signed out.</p>
 <p>If that was you, there is nothing to do. If it was not, use "Forgot your password?" on the sign-in page to choose a new one right away, and tell us through the contact page.</p>
-<p style="font-size:13px;color:#5b6b69">OpenIoTwx, the open weather station network.</p>
+${signatureHtml(originOf())}
 </div>`,
   };
 }
@@ -135,14 +165,13 @@ ${link}
 
 If you were not expecting this, ignore this message. Nothing happens unless the link is opened.
 
-OpenIoTwx, the open weather station network.
-`,
+${signatureText(originOf(link))}`,
     html: frame(
       `<p>Hello,</p>
 <p>${esc(who)} invited you to join the team <strong>${esc(team)}</strong> on OpenIoTwx, to plan and set up a weather station together.</p>
 <p>Use the button, sign in (or create an account) with this email address, and you are in. The link works once, for ${i.days} days.</p>`,
       link,
       "Join the team",
-    ).replace("</div>", `<p style="font-size:13px;color:#5b6b69">If you were not expecting this, ignore this message. Nothing happens unless the link is opened.</p>\n</div>`),
+      "If you were not expecting this, ignore this message. Nothing happens unless the link is opened."),
   };
 }
