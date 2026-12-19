@@ -1,0 +1,25 @@
+<file_info>
+    <number>0</number>
+</file_info>
+<file_info>
+    <number>1</number>
+</file_info>
+<workunit>
+    <file_ref>
+        <file_number>0</file_number>
+        <open_name>unit.json</open_name>
+        <copy_file/>
+    </file_ref>
+    <file_ref>
+        <file_number>1</file_number>
+        <open_name>bundle-ref.json</open_name>
+        <copy_file/>
+    </file_ref>
+    <rsc_fpops_est>2e11</rsc_fpops_est>
+    <rsc_fpops_bound>2e13</rsc_fpops_bound>
+    <rsc_memory_bound>1.5e9</rsc_memory_bound>
+    <rsc_disk_bound>5e8</rsc_disk_bound>
+    <delay_bound>604800</delay_bound>
+    <min_quorum>2</min_quorum>
+    <target_nresults>2</target_nresults>
+</workunit>

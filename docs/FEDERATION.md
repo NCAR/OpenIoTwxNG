@@ -62,12 +62,37 @@ A signed-in person lists a computer for a project and is shown the project's add
 was trained elsewhere; they do not train or change it. The list is a record for the people running the project, not a link to the BOINC
 account.
 
-## What is not built here
+## 3. Sharing readings between hubs
 
-* The BOINC project server (scheduler, work generator, validator, assimilator), and the CREDIT bundle. A project operator sets those up and
-  writes a small bridge that does the polling above and turns each job into BOINC work units.
-* Sharing station *readings* between hubs (only the public station list is shared). Showing linked hubs' stations on the main map.
-* Putting a finished forecast into GDEX: the summary and download address are stored so that step can use them.
+The hub document also carries, for each public station, the latest reading of every variable its owner shares with the network (at most 12;
+a variable the owner withheld is never included; nothing older than a day). A linked hub keeps these with the station list. Each station
+also has a short series, read live and never stored: `GET /api/federation/stations/<slug>/series?metric=t2m&range=24h` (public, active stations
+only; ranges 6h, 24h, 7d; at most 400 points; a withheld variable answers 404). The other hub's answer is parsed as strictly as its station list.
+
+Linked hubs' stations are drawn on the main map as their own layer ("Linked hubs", with a switch), and each opens a page on this site
+(`/linked/<hub>/<station>`) with the shared readings and a chart read from its own hub. Station links always point to the hub that owns the station.
+
+## 4. Forecasts for the research data archive (GDEX)
+
+An administrator can package a finished forecast (Federation page, "Forecasts for GDEX"). The package is a manifest
+(`openiotwx-forecast-package/1`): the model, region, start and end time, members, variables with their ranges, the download address and
+checksum of the forecast file, the licence and contact from the GDEX settings, and who produced it. It is **model output, never mixed up with station
+observations**. A forecast without an https download address or without a checksum is refused, because the archive could not verify it. After sending the
+manifest through the archive's submission form, the administrator ticks "Sent".
+
+## 5. The compute layer
+
+The BOINC side is built in `infra/federation/` and described in [COMPUTE.md](COMPUTE.md): the frozen model-bundle format (with a stand-in
+model for testing and a documented way to drop in a real CREDIT bundle), the runner for volunteers' computers (rootless container,
+checkpoint/restart, canary check), the work generator, validator, assimilator and aggregator (ensemble mean/spread/min/max and the regional crop),
+the bridge between this site and a project, the BOINC project files, and the volunteer installer. A single-machine pilot works without BOINC.
+
+## What is still outside this repository
+
+* A running BOINC server and real volunteers: the BOINC files were written from BOINC's documentation and could not be run where this was
+  built (no BOINC, Podman or Docker). A steward will need to adjust them to their BOINC version. See COMPUTE.md, "What was and was not verified".
+* The real CREDIT model weights. Only a stand-in model, whose numbers are made up, is included.
+* Accounts are per hub on purpose (like Mastodon): there is no sign-in shared between hubs.
 
 ## Where it is
 

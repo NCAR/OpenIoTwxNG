@@ -8,7 +8,11 @@ import { getMe } from "@/lib/platform/api";
 import {
   adminAddProject,
   adminDeleteProject,
+  adminForecastPackage,
+  adminForecastSubmitted,
+  adminForecasts,
   adminLinkHub,
+  adminPackageForecast,
   adminProjectStatus,
   adminProjectToken,
   adminProjects,
@@ -24,6 +28,7 @@ import {
 } from "@/lib/platform/federation-api";
 import { LEAD_CHOICES } from "@/lib/platform/federation";
 import { ago, useAsync } from "@/lib/platform/hooks";
+import { metricInfo } from "@/lib/platform/metrics";
 import { SelectBox } from "@/components/select-box";
 import { cn } from "@/lib/utils";
 
@@ -136,12 +141,20 @@ function Federation() {
                 <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {o.stations.slice(0, 60).map((s) => (
                     <li key={`${s.hubUrl}/${s.slug}`} className="rounded-2xl border border-line bg-card p-3 text-sm">
-                      <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-medium underline">
+                      <Link to="/linked/$hub/$slug" params={{ hub: s.hubId, slug: s.slug }} className="font-medium underline">
                         {s.name}
-                      </a>
+                      </Link>
                       <p className="text-xs text-muted">
                         {s.hub} · {s.lat.toFixed(2)}, {s.lon.toFixed(2)} · {s.lastSeen ? `reported ${ago(s.lastSeen)}` : "no report yet"}
                       </p>
+                      {Object.keys(s.values).length ? (
+                        <p className="mt-1 text-xs">
+                          {Object.entries(s.values)
+                            .slice(0, 3)
+                            .map(([k, x]) => `${metricInfo(k).label} ${Math.abs(x) >= 100 ? x.toFixed(0) : x.toFixed(1)}${metricInfo(k).unit ? " " + metricInfo(k).unit : ""}`)
+                            .join(" · ")}
+                        </p>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
@@ -187,9 +200,83 @@ function Federation() {
             </p>
           )}
           {admin ? <Projects onChanged={() => void ov.reload()} /> : null}
+          {admin ? <ForecastPackages /> : null}
         </>
       ) : null}
     </main>
+  );
+}
+
+/** Finished forecasts, packaged for the research data archive (GDEX): a manifest with the model, region, times, variables, checksum and licence. */
+function ForecastPackages() {
+  const list = useAsync(() => adminForecasts(), []);
+  async function prepare(id: string) {
+    try {
+      await adminPackageForecast({ data: { id } });
+      toast.success("Packaged for GDEX");
+      void list.reload();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not package that forecast");
+    }
+  }
+  async function download(id: string) {
+    const m = await adminForecastPackage({ data: { id } });
+    if (!m) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(m, null, 2)], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${m.id}.manifest.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+  async function submitted(id: string) {
+    try {
+      await adminForecastSubmitted({ data: { id } });
+      void list.reload();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not record that");
+    }
+  }
+  return (
+    <section className="mt-10" aria-labelledby="gdexf" data-testid="forecast-packages">
+      <h2 id="gdexf" className="font-display text-2xl">
+        Forecasts for GDEX
+      </h2>
+      <p className="mt-1 text-sm text-muted">
+        A finished forecast can be packaged for the NCAR research data archive: one file that says what the forecast is, where it can be downloaded and its checksum.
+        Send it through the archive's{" "}
+        <a href="https://gdex.ucar.edu/resources/submit-data/" target="_blank" rel="noopener noreferrer" className="underline">
+          submission form
+        </a>
+        , then tick "Sent" here.
+      </p>
+      <ul className="mt-3 grid gap-2">
+        {(list.data ?? []).map((f) => (
+          <li key={f.jobId} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-card p-3 text-sm">
+            <span>
+              <strong>{f.regionName}</strong> · {f.project} · {f.leadHours} h, {f.members} members · from {new Date(f.initTime).toUTCString().slice(5, 22)} UTC
+            </span>
+            <span className="flex flex-wrap items-center gap-2">
+              {f.packaged === "submitted" ? <span className="text-xs text-muted">Sent to GDEX</span> : null}
+              <button className={btnGhost} onClick={() => void prepare(f.jobId)}>
+                {f.packaged === "none" ? "Package for GDEX" : "Rebuild package"}
+              </button>
+              {f.packaged !== "none" ? (
+                <button className={btnGhost} onClick={() => void download(f.jobId)}>
+                  Download manifest
+                </button>
+              ) : null}
+              {f.packaged === "ready" ? (
+                <button className={btnGhost} onClick={() => void submitted(f.jobId)}>
+                  Sent
+                </button>
+              ) : null}
+            </span>
+          </li>
+        ))}
+        {list.data && !list.data.length ? <li className="text-sm text-muted">No finished forecasts yet.</li> : null}
+      </ul>
+    </section>
   );
 }
 

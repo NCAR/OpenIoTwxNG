@@ -1,5 +1,7 @@
 # Community compute pool (BOINC)
 
+> Newer and wired to the site's Federation API: see [../federation/](../federation/) and [docs/COMPUTE.md](../../docs/COMPUTE.md).
+
 Two roles. A **volunteer** lends an idle computer. A **steward** runs the small project server
 that hands out forecast work units and stitches the results back together.
 

@@ -1,0 +1,13 @@
+{
+  "name": "openiotwx-federation-compute",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The compute layer behind OpenIoTwx federation: model bundles, runner, BOINC server scripts, the bridge to a hub, and the volunteer side. No dependencies.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test",
+    "build:standin": "node bundle/make-standin.mjs",
+    "bridge": "node bridge/bridge.mjs"
+  }
+}

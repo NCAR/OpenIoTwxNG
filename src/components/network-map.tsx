@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { chordsImport, chordsMap, mapData } from "@/lib/platform/api";
+import { linkedMap } from "@/lib/platform/federation-api";
 import { PORTALS } from "@/lib/platform/chords-portals";
 import { ago, useAsync } from "@/lib/platform/hooks";
 import { metricInfo } from "@/lib/platform/metrics";
@@ -121,7 +122,49 @@ function remotePopup(p: RemotePin, onImport: (p: RemotePin) => Promise<boolean>)
   return el;
 }
 
+/** A station that lives at a linked hub (see Federation). */
+type LinkedPin = Awaited<ReturnType<typeof linkedMap>>[number];
+
+/** Built from DOM nodes like the others, so a peer's station name can never inject markup. */
+function linkedPopup(p: LinkedPin): HTMLElement {
+  const el = document.createElement("div");
+  el.style.minWidth = "210px";
+  const h = document.createElement("strong");
+  h.textContent = p.name;
+  h.style.fontSize = "15px";
+  el.append(h);
+  const sub = document.createElement("div");
+  sub.style.cssText = "margin:2px 0 6px;font-size:12px;color:#475a7a";
+  sub.textContent = `Linked hub · ${p.hub} · ${ago(p.lastSeen)}`;
+  el.append(sub);
+  const entries = Object.entries(p.values).slice(0, 6);
+  if (entries.length) {
+    const table = document.createElement("table");
+    table.style.cssText = "width:100%;border-collapse:collapse;font-size:13px";
+    for (const [k, v] of entries) {
+      const info = metricInfo(k);
+      const tr = document.createElement("tr");
+      const a = document.createElement("td");
+      a.textContent = info.label;
+      a.style.cssText = "padding:2px 8px 2px 0;color:#475a7a";
+      const b = document.createElement("td");
+      b.textContent = `${fmt(v)}${info.unit ? ` ${info.unit}` : ""}`;
+      b.style.cssText = "text-align:right;font-weight:600;font-variant-numeric:tabular-nums";
+      tr.append(a, b);
+      table.append(tr);
+    }
+    el.append(table);
+  }
+  const link = document.createElement("a");
+  link.href = `/linked/${encodeURIComponent(p.hubId)}/${encodeURIComponent(p.slug)}`;
+  link.textContent = "Open here →";
+  link.style.cssText = "display:inline-block;margin-top:8px;font-size:13px;font-weight:600;color:#1649c9";
+  el.append(link);
+  return el;
+}
+
 type MapApi = {
+  renderLinked: (list: LinkedPin[]) => void;
   flyToXY: (lat: number, lon: number) => void;
   renderRemote: (list: RemotePin[]) => void;
   openRemote: (p: RemotePin) => void;
@@ -191,6 +234,8 @@ export function NetworkMap() {
   const api = useRef<MapApi | null>(null);
   const fitted = useRef(false);
 
+  const linked = useAsync(() => linkedMap(), [], 5 * 60_000);
+  const [linkedOn, setLinkedOn] = useState(true);
   const all = useMemo(() => data ?? [], [data]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -272,6 +317,11 @@ export function NetworkMap() {
       );
   }, [scope, portals, portalOn, remote, have, query]);
 
+  const linkedPins = useMemo<LinkedPin[]>(() => {
+    if (scope !== "all" || !linkedOn) return [];
+    const q = query.trim().toLowerCase();
+    return (linked.data ?? []).filter((p) => !q || p.name.toLowerCase().includes(q) || p.hub.toLowerCase().includes(q));
+  }, [scope, linkedOn, linked.data, query]);
   const metrics = useMemo(
     () => [...new Set(all.flatMap((s) => Object.keys(s.values)))].sort(),
     [all],
@@ -281,6 +331,7 @@ export function NetworkMap() {
     online: all.filter((s) => s.state === "online").length,
     ncar: all.filter((s) => s.ncar).length,
     mine: all.filter((s) => s.mine).length,
+    linked: linkedPins.length,
     chords: portals.reduce(
       (n, p) => n + ((portalOn[p.url] ?? true) ? (remote[p.url]?.pins.length ?? 0) : 0),
       0,
@@ -340,6 +391,8 @@ export function NetworkMap() {
         maxClusterRadius: 45,
       });
       map.addLayer(remoteCluster);
+      const linkedCluster = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 45 });
+      map.addLayer(linkedCluster);
       // Redraws (new data every 20 s) clear every marker; keep whichever popup is open across them.
       let openKey: string | null = null;
       let redrawing = false;
@@ -362,7 +415,8 @@ export function NetworkMap() {
         if (
           again &&
           (cluster.getVisibleParent(again) === again ||
-            remoteCluster.getVisibleParent(again) === again)
+            remoteCluster.getVisibleParent(again) === again ||
+            linkedCluster.getVisibleParent(again) === again)
         )
           again.openPopup();
       };
@@ -392,6 +446,23 @@ export function NetworkMap() {
               m.bindPopup(() => remotePopup(p, (pin) => importRef.current(pin)));
               track(m, `r|${p.portal}|${p.id}`);
               remoteCluster.addLayer(m);
+            }
+          });
+        },
+        renderLinked(list) {
+          redraw(() => {
+            linkedCluster.clearLayers();
+            for (const p of list) {
+              const icon = L.divIcon({
+                className: "",
+                iconSize: [18, 18],
+                iconAnchor: [9, 9],
+                html: '<div style="width:18px;height:18px;clip-path:polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%);background:#0e7490;box-shadow:0 1px 5px rgba(0,0,0,.35)"></div>',
+              });
+              const m = L.marker([p.lat, p.lon], { icon, title: `${p.name} (${p.hub})` });
+              m.bindPopup(() => linkedPopup(p));
+              track(m, `l|${p.hubId}|${p.slug}`);
+              linkedCluster.addLayer(m);
             }
           });
         },
@@ -451,6 +522,9 @@ export function NetworkMap() {
   useEffect(() => {
     if (ready) api.current?.renderRemote(remotePins);
   }, [ready, remotePins]);
+  useEffect(() => {
+    if (ready) api.current?.renderLinked(linkedPins);
+  }, [ready, linkedPins]);
 
   // Returning from sign-in with an instrument to import (?import=<portal>|<id>): show that portal, find the
   // instrument and open its popup, so the visitor only has to press Import again.
@@ -481,13 +555,14 @@ export function NetworkMap() {
 
   return (
     <div className="flex flex-col gap-3">
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {(
           [
             ["On the map", counts.total],
             ["Reporting now", counts.online],
             ["NCAR network", counts.ncar],
             ["Yours", counts.mine],
+            ["At linked hubs", counts.linked],
             ["On CHORDS portals", counts.chords],
           ] as const
         ).map(([k, v]) => (
@@ -526,6 +601,16 @@ export function NetworkMap() {
           </button>
         ))}
       </div>
+
+      {(linked.data?.length ?? 0) > 0 ? (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Linked hubs">
+          <span className="text-sm text-muted">Linked hubs:</span>
+          <button className={chip(linkedOn)} aria-pressed={linkedOn} onClick={() => setLinkedOn((v) => !v)} title="Stations at other OpenIoTwx hubs this hub is linked to">
+            <span className="mr-2 size-2.5 bg-[#0e7490]" style={{ clipPath: "polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%)" }} />
+            Show stations ({linked.data?.length ?? 0})
+          </button>
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="CHORDS portals">
         <span className="text-sm text-muted">CHORDS portals:</span>

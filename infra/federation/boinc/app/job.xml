@@ -1,0 +1,12 @@
+<job_desc>
+  <!-- BOINC wrapper job: one forecast work unit, run inside a rootless Podman container (volunteer/run_container.sh).
+       The runner saves a checkpoint after every model step in work/ckpt.json and the fraction done in fraction_done.txt,
+       so the BOINC client can pause and resume the task, and a reboot loses at most one step. -->
+  <task>
+    <application>run_container.sh</application>
+    <command_line>unit.json</command_line>
+    <stdout_filename>stdout.txt</stdout_filename>
+    <checkpoint_filename>work/ckpt.json</checkpoint_filename>
+    <fraction_done_filename>fraction_done.txt</fraction_done_filename>
+  </task>
+</job_desc>

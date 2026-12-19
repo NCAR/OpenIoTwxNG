@@ -16,6 +16,14 @@ async function siteOrigin(): Promise<string> {
 /** Everything the Federation page shows to anyone: this hub, linked hubs and their stations, and the compute projects taking part. */
 export const federationOverview = createServerFn({ method: "GET" }).handler(async () => (await svc()).overview(await siteOrigin()));
 
+/** Stations of linked hubs with their shared latest readings: the map's "Linked hubs" layer. */
+export const linkedMap = createServerFn({ method: "GET" }).handler(async () => (await svc()).linkedStations());
+
+/** One linked station through this site: shared readings, and a short series read live from its own hub. */
+export const linkedStation = createServerFn({ method: "GET" })
+  .validator(z.object({ hubId: id, slug: z.string().regex(/^[a-z0-9][a-z0-9-]{0,79}$/), metric: z.string().max(40).optional(), range: z.enum(["6h", "24h", "7d"]).default("24h") }))
+  .handler(async ({ data }) => (await svc()).linkedStationView(data.hubId, data.slug, data.metric, data.range));
+
 export const requestForecast = createServerFn({ method: "POST" })
   .middleware([appUserMiddleware])
   .validator(
@@ -116,5 +124,29 @@ export const adminDeleteProject = createServerFn({ method: "POST" })
   .validator(z.object({ id }))
   .handler(async ({ context, data }) => {
     await (await svc()).deleteProject(context.profile.userId, data.id);
+    return true;
+  });
+
+// ── forecasts for the research data archive (GDEX), administrators ──────────
+
+export const adminForecasts = createServerFn({ method: "GET" })
+  .middleware([adminMiddleware])
+  .handler(async () => (await svc()).adminForecasts());
+
+export const adminPackageForecast = createServerFn({ method: "POST" })
+  .middleware([adminMiddleware])
+  .validator(z.object({ id }))
+  .handler(async ({ context, data }) => (await svc()).prepareForecastPackage(context.profile.userId, data.id, await siteOrigin()));
+
+export const adminForecastPackage = createServerFn({ method: "GET" })
+  .middleware([adminMiddleware])
+  .validator(z.object({ id }))
+  .handler(async ({ data }) => (await svc()).getForecastPackage(data.id));
+
+export const adminForecastSubmitted = createServerFn({ method: "POST" })
+  .middleware([adminMiddleware])
+  .validator(z.object({ id }))
+  .handler(async ({ context, data }) => {
+    await (await svc()).markForecastSubmitted(context.profile.userId, data.id);
     return true;
   });

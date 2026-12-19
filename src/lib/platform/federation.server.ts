@@ -2,16 +2,25 @@
 import { createHash, randomBytes } from "node:crypto";
 import { getSql } from "@/lib/db";
 import { safeFetch } from "./chords-remote.server";
-import { audit } from "./service.server";
+import { audit, stationSeries } from "./service.server";
+import { getSettings } from "@/lib/gdex/gdex.server";
 import {
   LEAD_CHOICES,
   MAX_ACTIVE_JOBS_PER_USER,
+  PEER_RANGES,
+  buildForecastManifest,
   canMove,
   checkBbox,
   checkSummary,
   cleanHubUrl,
   cleanResultUrl,
+  cleanValues,
   parseHubDocument,
+  parsePeerSeries,
+  type ForecastManifest,
+  type PeerRange,
+  type PeerSeries,
+  type PeerValues,
   type Bbox,
   type JobStatus,
   type JobSummary,
@@ -26,16 +35,37 @@ const allowHttp = () => process.env.CHORDS_ALLOW_PRIVATE === "1"; // the same sw
 /** What this hub tells other hubs: its name and the stations it already shows to everyone. Nothing private is in it. */
 export async function ownHubDocument(origin: string) {
   const sql = await getSql();
-  const rows = await sql<{ name: string; slug: string; latitude: number | null; longitude: number | null; last_seen_at: string | null }>`
-    select name, slug, latitude, longitude, last_seen_at from stations
+  const rows = await sql<{ name: string; slug: string; latitude: number | null; longitude: number | null; last_seen_at: string | null; last_values: Record<string, { v: number }> | null; ncar_withheld: string[] | null }>`
+    select name, slug, latitude, longitude, last_seen_at, last_values, ncar_withheld from stations
     where is_public and status = 'active' and latitude is not null and longitude is not null order by created_at limit 500`;
   return {
     protocol: "openiotwx-federation/1",
     name: (process.env.HUB_NAME ?? "").trim().slice(0, 80) || "OpenIoTwx",
     region: (process.env.HUB_REGION ?? "").trim().slice(0, 80),
     url: origin,
-    stations: rows.map((r) => ({ name: r.name, slug: r.slug, lat: r.latitude, lon: r.longitude, lastSeen: r.last_seen_at })),
+    // The latest reading of each variable the owner shares with the network (what the public station page already shows). Only readings from
+    // the last day count, so a station that went quiet does not keep showing old numbers as if they were now.
+    stations: rows.map((r) => ({ name: r.name, slug: r.slug, lat: r.latitude, lon: r.longitude, lastSeen: r.last_seen_at, values: sharedValues(r.last_values, r.ncar_withheld, r.last_seen_at) })),
   };
+}
+
+/** The numbers a public station shares: not the ones its owner withheld, not older than a day. */
+export function sharedValues(last: Record<string, { v: number; t?: string }> | null, withheld: string[] | null, seen: string | null, now = Date.now()): PeerValues {
+  if (!last || !seen || now - new Date(seen).getTime() > 24 * 3600_000) return {};
+  const hidden = new Set(withheld ?? []);
+  return cleanValues(Object.fromEntries(Object.entries(last).filter(([k]) => !hidden.has(k)).map(([k, x]) => [k, x?.v])));
+}
+
+/** A public station's recent series, for a linked hub that wants to show a chart. Only public, active stations and only shared variables. */
+export async function ownStationSeries(slug: string, metric: string, range: PeerRange): Promise<PeerSeries & { protocol: "openiotwx-federation/1" } | null> {
+  if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(slug) || !/^[A-Za-z0-9_.:-]{1,40}$/.test(metric) || !(PEER_RANGES as readonly string[]).includes(range)) return null;
+  const sql = await getSql();
+  const rows = await sql<{ id: string; name: string; last_values: Record<string, unknown> | null; ncar_withheld: string[] | null }>`
+    select id, name, last_values, ncar_withheld from stations where slug = ${slug} and is_public and status = 'active'`;
+  const s = rows[0];
+  if (!s || !s.last_values || !(metric in s.last_values) || (s.ncar_withheld ?? []).includes(metric)) return null;
+  const points = (await stationSeries(s.id, metric, range)).slice(-400);
+  return { protocol: "openiotwx-federation/1", station: s.name, metric, range, points: points.map((p) => ({ t: p.t, avg: p.avg, min: p.min, max: p.max })) };
 }
 
 // ── linked hubs ──────────────────────────────────────────────────────────────
@@ -102,6 +132,39 @@ async function refreshStalePeers() {
   }
 }
 
+/** The stations of linked hubs that answered their last check, with their shared latest readings, for the map. */
+export async function linkedStations() {
+  const sql = await getSql();
+  const peers = await sql<{ id: string; url: string; name: string; stations: PeerStation[] }>`
+    select id, url, name, stations from hub_peers where status = 'linked' and ok order by added_at`;
+  return peers.flatMap((p) => (p.stations ?? []).slice(0, 500).map((s) => ({ hubId: p.id, hub: p.name, hubUrl: p.url, name: s.name, slug: s.slug, lat: s.lat, lon: s.lon, lastSeen: s.lastSeen, url: s.url, values: s.values ?? {} }))).slice(0, 1500);
+}
+
+/** One linked station through this site: its shared latest readings (from the last check) and a short series read live from its own hub. */
+export async function linkedStationView(hubId: string, slug: string, metric: string | undefined, range: PeerRange) {
+  const sql = await getSql();
+  const rows = await sql<{ url: string; name: string; stations: PeerStation[] }>`select url, name, stations from hub_peers where id = ${hubId} and status = 'linked' and ok`;
+  const peer = rows[0];
+  const station = peer?.stations?.find((s) => s.slug === slug);
+  if (!peer || !station) return null;
+  const values = station.values ?? {};
+  const names = Object.keys(values);
+  const pick = metric && names.includes(metric) ? metric : names[0];
+  let series: PeerSeries | null = null;
+  let error = "";
+  if (pick) {
+    try {
+      const res = await safeFetch(`${peer.url}/api/federation/stations/${slug}/series?metric=${encodeURIComponent(pick)}&range=${range}`);
+      if (res.status !== 200) throw new Error(`The hub answered ${res.status}`);
+      series = parsePeerSeries(JSON.parse(res.text));
+      if (!series) throw new Error("The hub's answer was not understood");
+    } catch (e) {
+      error = e instanceof Error ? e.message.slice(0, 160) : "Could not read the series";
+    }
+  }
+  return { hub: { id: hubId, name: peer.name, url: peer.url }, station: { name: station.name, slug, lat: station.lat, lon: station.lon, lastSeen: station.lastSeen, url: station.url, values }, metric: pick ?? null, range, series, error };
+}
+
 // ── projects ─────────────────────────────────────────────────────────────────
 
 type ProjectRow = { id: string; name: string; kind: string; url: string; region: string; description: string; status: string; last_polled_at: string | null; volunteers: number };
@@ -163,7 +226,7 @@ export async function overview(origin: string) {
     hub: { name: own.name, region: own.region, url: origin, stationCount: own.stations.length },
     peers: peers.map((p) => ({ id: p.id, url: p.url, name: p.name, region: p.region, status: p.status, checkedAt: p.checked_at, ok: p.ok, error: p.error, stationCount: p.station_count })),
     // The stations of linked hubs, each with a link back to where it lives. Only hubs that answered the last check are shown.
-    stations: peers.filter((p) => p.status === "linked" && p.ok).flatMap((p) => (p.stations ?? []).slice(0, 200).map((s) => ({ ...s, hub: p.name, hubUrl: p.url }))).slice(0, 500),
+    stations: peers.filter((p) => p.status === "linked" && p.ok).flatMap((p) => (p.stations ?? []).slice(0, 200).map((s) => ({ ...s, values: s.values ?? {}, hub: p.name, hubUrl: p.url, hubId: p.id }))).slice(0, 500),
     projects: (await listProjects(true)).map((p) => ({ id: p.id, name: p.name, kind: p.kind, url: p.url, region: p.region, description: p.description, volunteers: p.volunteers, lastPolledAt: p.last_polled_at })),
   };
 }
@@ -268,5 +331,66 @@ export async function reportJob(projectId: string, jobId: string, body: unknown)
   }
   // eslint-disable-next-line no-control-regex
   const error = to === "failed" ? String(b.error ?? "failed").replace(/[\u0000-\u001f]+/g, " ").slice(0, 300) : "";
-  await sql`update forecast_jobs set status = ${to}, progress = coalesce(${progress}, progress), error = ${error}, updated_at = now() where id = ${jobId}`;
+  await sql`update forecast_jobs set status = ${to}, progress = greatest(progress, coalesce(${progress}, progress)), error = ${error}, updated_at = now() where id = ${jobId}`;
+}
+
+// ── forecasts for the research data archive (GDEX) ───────────────────────────
+
+export type PackageRow = { jobId: string; regionName: string; project: string; initTime: string; leadHours: number; members: number; resultUrl: string | null; packaged: "none" | "ready" | "submitted" };
+
+/** Finished forecasts, newest first, with whether each has been packaged for the archive. For administrators. */
+export async function adminForecasts(): Promise<PackageRow[]> {
+  const sql = await getSql();
+  const rows = await sql<{ id: string; region_name: string; project: string; init_time: string; lead_hours: number; members: number; result_url: string | null; status: string | null }>`
+    select j.id, j.region_name, p.name as project, j.init_time, j.lead_hours, j.members, j.result_url, k.status
+    from forecast_jobs j join compute_projects p on p.id = j.project_id left join forecast_packages k on k.job_id = j.id
+    where j.status = 'done' order by j.updated_at desc limit 50`;
+  return rows.map((r) => ({ jobId: r.id, regionName: r.region_name, project: r.project, initTime: r.init_time, leadHours: r.lead_hours, members: r.members, resultUrl: r.result_url, packaged: r.status === "ready" ? "ready" : r.status === "submitted" ? "submitted" : "none" }));
+}
+
+/** Make (or rebuild) the archive manifest of a finished forecast. Refuses a forecast that could not be verified by the archive. */
+export async function prepareForecastPackage(adminId: string, jobId: string, origin: string): Promise<ForecastManifest> {
+  const sql = await getSql();
+  const rows = await sql<{ id: string; status: string; region_name: string; bbox: Bbox; init_time: string; lead_hours: number; members: number; summary: JobSummary | null; result_url: string | null; pname: string; purl: string }>`
+    select j.id, j.status, j.region_name, j.bbox, j.init_time, j.lead_hours, j.members, j.summary, j.result_url, p.name as pname, p.url as purl
+    from forecast_jobs j join compute_projects p on p.id = j.project_id where j.id = ${jobId}`;
+  const j = rows[0];
+  if (!j) throw new Error("Forecast not found");
+  if (j.status !== "done") throw new Error("Only a finished forecast can be packaged.");
+  const settings = await getSettings();
+  const built = buildForecastManifest({
+    jobId: j.id,
+    project: { name: j.pname, url: j.purl },
+    hub: { name: (process.env.HUB_NAME ?? "").trim().slice(0, 80) || "OpenIoTwx", url: origin },
+    regionName: j.region_name,
+    bbox: j.bbox,
+    initTime: new Date(j.init_time).toISOString(),
+    leadHours: j.lead_hours,
+    members: j.members,
+    summary: j.summary,
+    resultUrl: j.result_url,
+    license: settings.license,
+    institution: settings.institution,
+    contact: { name: settings.contactName, email: settings.contactEmail },
+  });
+  if (!built.ok) throw new Error(built.error);
+  await sql`
+    insert into forecast_packages (job_id, manifest, created_by) values (${jobId}, ${JSON.stringify(built.manifest)}::jsonb, ${adminId})
+    on conflict (job_id) do update set manifest = excluded.manifest, status = 'ready', submitted_at = null`;
+  await audit(adminId, "federation.forecast.package", jobId);
+  return built.manifest;
+}
+
+export async function getForecastPackage(jobId: string): Promise<ForecastManifest | null> {
+  const sql = await getSql();
+  const rows = await sql<{ manifest: ForecastManifest }>`select manifest from forecast_packages where job_id = ${jobId}`;
+  return rows[0]?.manifest ?? null;
+}
+
+/** The administrator says the package was sent to GDEX (the archive's own intake is a web form: gdex.ucar.edu/resources/submit-data). */
+export async function markForecastSubmitted(adminId: string, jobId: string) {
+  const sql = await getSql();
+  const rows = await sql<{ job_id: string }>`update forecast_packages set status = 'submitted', submitted_at = now() where job_id = ${jobId} returning job_id`;
+  if (!rows[0]) throw new Error("Package the forecast first.");
+  await audit(adminId, "federation.forecast.submitted", jobId);
 }

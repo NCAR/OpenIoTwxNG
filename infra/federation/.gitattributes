@@ -1,0 +1,7 @@
+# Hashes of bundle files and shell scripts must not change with the checkout's line endings.
+*.mjs text eol=lf
+*.sh text eol=lf
+*.json text eol=lf
+*.xml text eol=lf
+Containerfile text eol=lf
+bundle/**/weights.bin binary

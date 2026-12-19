@@ -1,0 +1,18 @@
+# The volunteer's forecast runner. Built from infra/federation:   podman build -t openiotwx-credit-runner -f volunteer/Containerfile .
+# Inference only: it runs a frozen model bundle for one work unit. It needs no network and no write access outside /slot.
+#
+# BUNDLE_DIR is the frozen model bundle baked into the image (default: the stand-in test bundle).
+# To use a real bundle:  podman build --build-arg BUNDLE_DIR=bundle/credit-v1 -t openiotwx-credit-runner -f volunteer/Containerfile .
+FROM docker.io/library/node:20-alpine
+ARG BUNDLE_DIR=bundle/standin-persistence
+RUN adduser -D -u 10001 runner
+WORKDIR /opt/app
+COPY package.json ./
+COPY lib ./lib
+COPY runner ./runner
+COPY bundle/loader.mjs ./bundle/loader.mjs
+COPY ${BUNDLE_DIR} /opt/bundle
+USER runner
+WORKDIR /slot
+ENTRYPOINT ["node", "/opt/app/runner/credit-runner.mjs", "--bundle", "/opt/bundle", "--out", "/slot", "--work", "/slot/work", "--progress", "/slot/fraction_done.txt"]
+CMD ["--unit", "/slot/unit.json"]

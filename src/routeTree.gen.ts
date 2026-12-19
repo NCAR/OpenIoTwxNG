@@ -55,11 +55,13 @@ import { Route as ApiFlasherStationRouteImport } from './routes/api/flasher.stat
 import { Route as ApiGdexReleaseRouteImport } from './routes/api/gdex.release'
 import { Route as ApiIngestBulkRouteImport } from './routes/api/ingest.bulk'
 import { Route as ApiIngestGatewayRouteImport } from './routes/api/ingest.gateway'
+import { Route as LinkedHubSlugRouteImport } from './routes/linked.$hub.$slug'
 import { Route as ApiFederationJobsIdRouteImport } from './routes/api/federation.jobs.$id'
 import { Route as ApiFederationJobsNextRouteImport } from './routes/api/federation.jobs.next'
 import { Route as ApiStationsSlugCsvRouteImport } from './routes/api/stations.$slug.csv'
 import { Route as ApiV1DataFileRouteImport } from './routes/api.v1.data.$file'
 import { Route as GdexReleasesPeriodFileRouteImport } from './routes/gdex.releases.$period.$file'
+import { Route as ApiFederationStationsSlugSeriesRouteImport } from './routes/api/federation.stations.$slug.series'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -291,6 +293,11 @@ const ApiIngestGatewayRoute = ApiIngestGatewayRouteImport.update({
   path: '/gateway',
   getParentRoute: () => ApiIngestRoute,
 } as any)
+const LinkedHubSlugRoute = LinkedHubSlugRouteImport.update({
+  id: '/linked/$hub/$slug',
+  path: '/linked/$hub/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiFederationJobsIdRoute = ApiFederationJobsIdRouteImport.update({
   id: '/api/federation/jobs/$id',
   path: '/api/federation/jobs/$id',
@@ -316,6 +323,12 @@ const GdexReleasesPeriodFileRoute = GdexReleasesPeriodFileRouteImport.update({
   path: '/gdex/releases/$period/$file',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFederationStationsSlugSeriesRoute =
+  ApiFederationStationsSlugSeriesRouteImport.update({
+    id: '/api/federation/stations/$slug/series',
+    path: '/api/federation/stations/$slug/series',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -364,11 +377,13 @@ export interface FileRoutesByFullPath {
   '/api/gdex/release': typeof ApiGdexReleaseRoute
   '/api/ingest/bulk': typeof ApiIngestBulkRoute
   '/api/ingest/gateway': typeof ApiIngestGatewayRoute
+  '/linked/$hub/$slug': typeof LinkedHubSlugRoute
   '/api/federation/jobs/$id': typeof ApiFederationJobsIdRoute
   '/api/federation/jobs/next': typeof ApiFederationJobsNextRoute
   '/api/stations/$slug/csv': typeof ApiStationsSlugCsvRoute
   '/api/v1/data/$file': typeof ApiV1DataFileRoute
   '/gdex/releases/$period/$file': typeof GdexReleasesPeriodFileRoute
+  '/api/federation/stations/$slug/series': typeof ApiFederationStationsSlugSeriesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -417,11 +432,13 @@ export interface FileRoutesByTo {
   '/api/gdex/release': typeof ApiGdexReleaseRoute
   '/api/ingest/bulk': typeof ApiIngestBulkRoute
   '/api/ingest/gateway': typeof ApiIngestGatewayRoute
+  '/linked/$hub/$slug': typeof LinkedHubSlugRoute
   '/api/federation/jobs/$id': typeof ApiFederationJobsIdRoute
   '/api/federation/jobs/next': typeof ApiFederationJobsNextRoute
   '/api/stations/$slug/csv': typeof ApiStationsSlugCsvRoute
   '/api/v1/data/$file': typeof ApiV1DataFileRoute
   '/gdex/releases/$period/$file': typeof GdexReleasesPeriodFileRoute
+  '/api/federation/stations/$slug/series': typeof ApiFederationStationsSlugSeriesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -471,11 +488,13 @@ export interface FileRoutesById {
   '/api/gdex/release': typeof ApiGdexReleaseRoute
   '/api/ingest/bulk': typeof ApiIngestBulkRoute
   '/api/ingest/gateway': typeof ApiIngestGatewayRoute
+  '/linked/$hub/$slug': typeof LinkedHubSlugRoute
   '/api/federation/jobs/$id': typeof ApiFederationJobsIdRoute
   '/api/federation/jobs/next': typeof ApiFederationJobsNextRoute
   '/api/stations/$slug/csv': typeof ApiStationsSlugCsvRoute
   '/api/v1/data/$file': typeof ApiV1DataFileRoute
   '/gdex/releases/$period/$file': typeof GdexReleasesPeriodFileRoute
+  '/api/federation/stations/$slug/series': typeof ApiFederationStationsSlugSeriesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -526,11 +545,13 @@ export interface FileRouteTypes {
     | '/api/gdex/release'
     | '/api/ingest/bulk'
     | '/api/ingest/gateway'
+    | '/linked/$hub/$slug'
     | '/api/federation/jobs/$id'
     | '/api/federation/jobs/next'
     | '/api/stations/$slug/csv'
     | '/api/v1/data/$file'
     | '/gdex/releases/$period/$file'
+    | '/api/federation/stations/$slug/series'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -579,11 +600,13 @@ export interface FileRouteTypes {
     | '/api/gdex/release'
     | '/api/ingest/bulk'
     | '/api/ingest/gateway'
+    | '/linked/$hub/$slug'
     | '/api/federation/jobs/$id'
     | '/api/federation/jobs/next'
     | '/api/stations/$slug/csv'
     | '/api/v1/data/$file'
     | '/gdex/releases/$period/$file'
+    | '/api/federation/stations/$slug/series'
   id:
     | '__root__'
     | '/'
@@ -632,11 +655,13 @@ export interface FileRouteTypes {
     | '/api/gdex/release'
     | '/api/ingest/bulk'
     | '/api/ingest/gateway'
+    | '/linked/$hub/$slug'
     | '/api/federation/jobs/$id'
     | '/api/federation/jobs/next'
     | '/api/stations/$slug/csv'
     | '/api/v1/data/$file'
     | '/gdex/releases/$period/$file'
+    | '/api/federation/stations/$slug/series'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -684,11 +709,13 @@ export interface RootRouteChildren {
   ApiFederationHubRoute: typeof ApiFederationHubRoute
   ApiFlasherStationRoute: typeof ApiFlasherStationRoute
   ApiGdexReleaseRoute: typeof ApiGdexReleaseRoute
+  LinkedHubSlugRoute: typeof LinkedHubSlugRoute
   ApiFederationJobsIdRoute: typeof ApiFederationJobsIdRoute
   ApiFederationJobsNextRoute: typeof ApiFederationJobsNextRoute
   ApiStationsSlugCsvRoute: typeof ApiStationsSlugCsvRoute
   ApiV1DataFileRoute: typeof ApiV1DataFileRoute
   GdexReleasesPeriodFileRoute: typeof GdexReleasesPeriodFileRoute
+  ApiFederationStationsSlugSeriesRoute: typeof ApiFederationStationsSlugSeriesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1015,6 +1042,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiIngestGatewayRouteImport
       parentRoute: typeof ApiIngestRoute
     }
+    '/linked/$hub/$slug': {
+      id: '/linked/$hub/$slug'
+      path: '/linked/$hub/$slug'
+      fullPath: '/linked/$hub/$slug'
+      preLoaderRoute: typeof LinkedHubSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/federation/jobs/$id': {
       id: '/api/federation/jobs/$id'
       path: '/api/federation/jobs/$id'
@@ -1048,6 +1082,13 @@ declare module '@tanstack/react-router' {
       path: '/gdex/releases/$period/$file'
       fullPath: '/gdex/releases/$period/$file'
       preLoaderRoute: typeof GdexReleasesPeriodFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/federation/stations/$slug/series': {
+      id: '/api/federation/stations/$slug/series'
+      path: '/api/federation/stations/$slug/series'
+      fullPath: '/api/federation/stations/$slug/series'
+      preLoaderRoute: typeof ApiFederationStationsSlugSeriesRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -1112,11 +1153,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFederationHubRoute: ApiFederationHubRoute,
   ApiFlasherStationRoute: ApiFlasherStationRoute,
   ApiGdexReleaseRoute: ApiGdexReleaseRoute,
+  LinkedHubSlugRoute: LinkedHubSlugRoute,
   ApiFederationJobsIdRoute: ApiFederationJobsIdRoute,
   ApiFederationJobsNextRoute: ApiFederationJobsNextRoute,
   ApiStationsSlugCsvRoute: ApiStationsSlugCsvRoute,
   ApiV1DataFileRoute: ApiV1DataFileRoute,
   GdexReleasesPeriodFileRoute: GdexReleasesPeriodFileRoute,
+  ApiFederationStationsSlugSeriesRoute: ApiFederationStationsSlugSeriesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,0 +1,13 @@
+<!-- Add these two <daemon> entries inside <daemons> in the project's config.xml (next to the usual feeder, transitioner, ...).
+     Both call small Node scripts, so Node 20+ must be installed on the project server.
+     Replace /home/boincadm/projects/openiotwx with the project's directory, and copy infra/federation/ to .../federation there.
+
+     VALIDATOR_BUNDLE_DIR lets the validator also check that each volunteer's known-answer test matches this project's bundle. -->
+<daemons>
+  <daemon>
+    <cmd>script_validator --app credit_tile --init_script "/home/boincadm/projects/openiotwx/bin/validate_init.sh" --compare_script "/home/boincadm/projects/openiotwx/bin/validate_compare.sh"</cmd>
+  </daemon>
+  <daemon>
+    <cmd>script_assimilator --app credit_tile --script "/home/boincadm/projects/openiotwx/bin/assimilate.sh"</cmd>
+  </daemon>
+</daemons>

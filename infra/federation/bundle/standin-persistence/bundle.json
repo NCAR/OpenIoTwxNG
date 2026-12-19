@@ -1,0 +1,29 @@
+{
+  "id": "standin-persistence",
+  "model": "standin",
+  "version": "1.0.0",
+  "description": "A deterministic stand-in model for testing the compute pipeline. It is not weather physics and its forecasts mean nothing.",
+  "standin": true,
+  "variables": [
+    "t2m",
+    "u10",
+    "v10",
+    "msl"
+  ],
+  "grid": {
+    "west": -130,
+    "south": 20,
+    "east": -60,
+    "north": 55,
+    "resolutionDeg": 1
+  },
+  "stepHours": 6,
+  "entrypoint": "model.mjs",
+  "entrypointSha256": "dd5a39b318f5821cfba8fe0fe1132e37dbedf5fdf239172da7ab949bfd219cf5",
+  "weights": "weights.bin",
+  "weightsSha256": "ea73ae5b67c4b43e8645b5e2a3339ff10b35637b3fdc97dcdc2f0d1be45b1db5",
+  "canary": {
+    "seed": 4242,
+    "sha256": "6fc3861ac09d00c63ed8da1907ff50f6098da1832fb77f16a1b9b19553f62b12"
+  }
+}
