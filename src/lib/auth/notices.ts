@@ -6,7 +6,7 @@
  * Rules: the message says what happened, who did it when that helps, and what to do if it was not expected. Names are
  * cleaned and escaped by noticeMail. Nothing secret ever goes in (no passwords, keys or links that sign anyone in).
  */
-import { cleanName, noticeMail, type AuthMail } from "./messages";
+import { cleanName, noticeMail, type AuthMail } from "./messages.ts";
 
 export type NoticeEvent =
   // Administrator rights
