@@ -62,7 +62,7 @@ Any questions? Contact support: ${origin}/contact
 }
 
 function frame(bodyHtml: string, link: string, button: string, note = ""): string {
-  return `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:32rem;margin:0 auto;padding:16px;color:#1b2b2a">
+  return `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:32rem;margin:0;padding:16px;color:#1b2b2a">
 ${bodyHtml}
 <p style="margin:24px 0"><a href="${esc(link)}" style="background:#1649c9;color:#ffffff;padding:12px 22px;border-radius:999px;text-decoration:none;display:inline-block">${esc(button)}</a></p>
 <p style="font-size:13px;color:#5b6b69">Or paste this address into your browser:<br><span style="word-break:break-all">${esc(link)}</span></p>
@@ -135,7 +135,7 @@ The password of your OpenIoTwx account was just changed using a reset link, and 
 If that was you, there is nothing to do. If it was not, use "Forgot your password?" on the sign-in page to choose a new one right away, and tell us through the contact page.
 
 ${signatureText(originOf())}`,
-    html: `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:32rem;margin:0 auto;padding:16px;color:#1b2b2a">
+    html: `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:32rem;margin:0;padding:16px;color:#1b2b2a">
 <p>${helloHtml(name)}</p>
 <p>The password of your OpenIoTwx account was just changed using a reset link, and every session was signed out.</p>
 <p>If that was you, there is nothing to do. If it was not, use "Forgot your password?" on the sign-in page to choose a new one right away, and tell us through the contact page.</p>
@@ -198,7 +198,7 @@ ${when ? `On ${when} you wrote:` : "You wrote:"}
 ${quote}
 
 ${signatureText(origin)}`,
-    html: `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:32rem;margin:0 auto;padding:16px;color:#1b2b2a">
+    html: `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:32rem;margin:0;padding:16px;color:#1b2b2a">
 <p>${helloHtml(name)}</p>
 <div style="white-space:pre-wrap">${esc(body)}</div>
 <div style="margin:24px 0 0;padding:8px 14px;border-left:3px solid #c5d0e6;color:#5b6b69;font-size:13px">
