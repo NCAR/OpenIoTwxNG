@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { getSql } from "@/lib/db";
 import { buildPlan, type Task } from "@/lib/wizard/plan";
 import type { Answers } from "@/lib/wizard/types";
+import { displayName, notifyUser } from "@/lib/notify.server";
 import { audit } from "./service.server";
 import {
   INVITE_DAYS,
@@ -143,6 +144,10 @@ export async function setMember(userId: string, teamId: string, target: string, 
   const skills = input.skills === undefined ? cur[0].skills : cleanSkills(input.skills);
   if (cur[0].role === "leader" && role === "member") await assertAnotherLeader(sql, teamId, target);
   await sql`update team_members set role = ${role}, skills = ${skills} where team_id = ${teamId} and user_id = ${target}`;
+  if (role !== cur[0].role) {
+    const t = await sql<{ name: string }>`select name from teams where id = ${teamId}`;
+    void notifyUser(target, { kind: "team_role", team: t[0]?.name ?? "", role });
+  }
 }
 
 async function assertAnotherLeader(sql: Sql, teamId: string, except: string) {
@@ -163,6 +168,11 @@ export async function removeMember(userId: string, teamId: string, target: strin
   await sql`update stations set team_id = null where team_id = ${teamId} and owner_id = ${target}`;
   await sql`delete from team_members where team_id = ${teamId} and user_id = ${target}`;
   await audit(userId, target === userId ? "team.leave" : "team.remove", teamId, { user: target });
+  // Someone who leaves knows it; someone who is removed is told.
+  if (target !== userId) {
+    const t = await sql<{ name: string }>`select name from teams where id = ${teamId}`;
+    void notifyUser(target, { kind: "team_removed", team: t[0]?.name ?? "", by: await displayName(userId, "A team leader") });
+  }
 }
 
 // ── invitations ──────────────────────────────────────────────────────────────

@@ -454,7 +454,18 @@ function UserPanel({
             Reset two-step sign-in
           </button>
           {isSuper ? (
-            <button className={btnGhost} onClick={() => run(user, user.role === "admin" ? "remove_admin" : "make_admin")}>
+            <button
+              className={btnGhost}
+              onClick={() =>
+                run(
+                  user,
+                  user.role === "admin" ? "remove_admin" : "make_admin",
+                  user.role === "admin"
+                    ? `Remove the administrator rights of ${user.email}? They will get an email about it.`
+                    : `Make ${user.email} an administrator? They will get an email about it, and must use two-step sign-in to use the console.`,
+                )
+              }
+            >
               {user.role === "admin" ? "Remove admin" : "Make admin"}
             </button>
           ) : null}

@@ -13,6 +13,7 @@
  * to sign in.
  */
 import { betterAuth } from "better-auth";
+import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { randomBytes } from "node:crypto";
@@ -20,6 +21,7 @@ import { Pool } from "pg";
 import { ensureDbReady, getPglite } from "../db";
 import { deliver, mailEnabled } from "../mail.server";
 import { assertProductionConfig, isProduction } from "../security/policy";
+import { notifyAddress } from "../notify.server";
 import { mailGate, type MailKind } from "./mail-gate";
 import { passwordChangedMail, resetMail, verificationMail, type AuthMail } from "./messages";
 import { pgliteDialect } from "./pglite-dialect";
@@ -188,6 +190,25 @@ export const auth = betterAuth({
       two_factor: { name: TWO_FACTOR_COOKIE },
       trust_device: { name: "__Host-openiotwx.trust_device" },
     },
+  },
+
+  hooks: {
+    // Two-step sign-in turned on or off by the person themselves: they get an email about it, so a stolen session cannot
+    // switch it off quietly. Turning it on is the first correct code while already signed in (a sign-in with a code has no
+    // session yet). Never gets in the way: any problem here is logged and the request carries on.
+    after: createAuthMiddleware(async (ctx) => {
+      try {
+        const turnedOn = ctx.path === "/two-factor/verify-totp";
+        const turnedOff = ctx.path === "/two-factor/disable";
+        if (!turnedOn && !turnedOff) return;
+        if (ctx.context.returned instanceof Error) return;
+        const session = await getSessionFromCtx(ctx);
+        if (!session?.user?.email) return;
+        void notifyAddress({ email: session.user.email, name: session.user.name }, { kind: turnedOn ? "two_factor_on" : "two_factor_off" });
+      } catch (e) {
+        console.error(`[notice] two-step email skipped: ${e instanceof Error ? e.message : e}`);
+      }
+    }),
   },
 
   plugins: [

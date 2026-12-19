@@ -487,8 +487,14 @@ function Scrubber({
     else onWindow(view[0] + s, view[1]);
   };
 
-  const x0 = Math.min(Math.max(px(shown[0]), L), L + W - 8);
-  const x1 = Math.min(Math.max(px(shown[1]), x0 + 8), L + W);
+  // However small the window gets, the two handles are drawn at least MIN_GAP apart (centred on the real window), so the
+  // right one never sits on top of the left one and both can always be grabbed. Dragging uses distances, not these positions.
+  const MIN_GAP = 44;
+  const realA = Math.min(Math.max(px(shown[0]), L), L + W);
+  const realB = Math.min(Math.max(px(shown[1]), realA), L + W);
+  const gap = Math.max(MIN_GAP, realB - realA);
+  const x0 = Math.min(Math.max((realA + realB) / 2 - gap / 2, L), Math.max(L, L + W - gap));
+  const x1 = Math.min(x0 + gap, L + W);
   const full = view[1] - view[0] >= total * 0.995;
   return (
     <div className="mt-2">

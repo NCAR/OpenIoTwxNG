@@ -209,3 +209,34 @@ ${signatureHtml(origin)}
 </div>`,
   };
 }
+
+/**
+ * A plain notice: some paragraphs, and optionally one button. Used for the "something changed on your account" emails
+ * (see notices.ts). Paragraphs are plain text: escaped here, never trusted as HTML. The subject is kept to one clean line.
+ */
+export function noticeMail(i: { name?: string | null; subject: string; paragraphs: string[]; link?: string; button?: string; note?: string; origin?: string }): AuthMail {
+  const name = cleanName(i.name);
+  const link = i.link ? safeLink(i.link) : "";
+  const origin = originOf(i.origin ?? link);
+  const paragraphs = i.paragraphs.map((p) => p.trim()).filter(Boolean);
+  // eslint-disable-next-line no-control-regex
+  const subject = i.subject.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 120);
+  const textLink = link && i.button ? `${i.button}: ${link}\n\n` : "";
+  const textNote = i.note ? `${i.note}\n\n` : "";
+  const button = link && i.button
+    ? `<p style="margin:24px 0"><a href="${esc(link)}" style="background:#1649c9;color:#ffffff;padding:12px 22px;border-radius:999px;text-decoration:none;display:inline-block">${esc(i.button)}</a></p>\n`
+    : "";
+  return {
+    subject,
+    text: `${hello(name)}
+
+${paragraphs.join("\n\n")}
+
+${textLink}${textNote}${signatureText(origin)}`,
+    html: `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:32rem;margin:0;padding:16px;color:#1b2b2a">
+<p>${helloHtml(name)}</p>
+${paragraphs.map((p) => `<p>${esc(p)}</p>`).join("\n")}
+${button}${i.note ? `<p style="font-size:13px;color:#5b6b69">${esc(i.note)}</p>\n` : ""}${signatureHtml(origin)}
+</div>`,
+  };
+}

@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { getSql } from "@/lib/db";
 import { decideRole, emailList, isProduction, requireStaffTwoFactor, requireVerifiedEmail, staffRoleApplies } from "@/lib/security/policy";
+import { notifyAddress, notifyUser, displayName } from "@/lib/notify.server";
 import { forgetKeys, ingestStats } from "./ingest.server";
 import { newStationKey, slugify } from "./keys.server";
 import { RANGES, type Range } from "./metrics";
@@ -532,12 +533,18 @@ export async function setWithheld(actor: { userId: string; role: Role }, id: str
 export async function rotateKey(actor: { userId: string; role: Role }, id: string) {
   const sql = await getSql();
   const k = newStationKey();
-  const rows = await sql<{ id: string }>`
+  const rows = await sql<{ id: string; name: string; owner_id: string }>`
     update stations set api_key_hash = ${k.hash}, api_key_hint = ${k.hint}
-    where id = ${id} and (${isStaff(actor.role)} or owner_id = ${actor.userId}) returning id`;
+    where id = ${id} and (${isStaff(actor.role)} or owner_id = ${actor.userId}) returning id, name, owner_id`;
   if (!rows[0]) throw new Error("Station not found");
   forgetKeys();
   await audit(actor.userId, "station.rotate_key", id);
+  // The old key stopped working, so the owner is told, whoever did it (the owner themselves just get a reminder to flash it).
+  void notifyUser(rows[0].owner_id, {
+    kind: "key_rotated",
+    station: rows[0].name,
+    by: rows[0].owner_id === actor.userId ? null : await displayName(actor.userId, "An administrator"),
+  });
   return k.key;
 }
 
@@ -658,7 +665,7 @@ export type UserAction =
 async function manageable(actor: { userId: string; role: Role }, userId: string) {
   if (userId === actor.userId) throw new Error("You can't change your own account from the console");
   const sql = await getSql();
-  const rows = await sql<{ user_id: string; email: string; role: Role }>`select user_id, email, role from profiles where user_id = ${userId}`;
+  const rows = await sql<{ user_id: string; email: string; name: string; role: Role }>`select user_id, email, name, role from profiles where user_id = ${userId}`;
   const t = rows[0];
   if (!t) throw new Error("User not found");
   if (t.role === "superadmin") throw new Error("Super-admins can't be changed from the console");
@@ -719,6 +726,13 @@ export async function adminUserAction(
       break;
   }
   await audit(actor.userId, `user.${action}`, userId, { email: t.email });
+  // Tell the person it happened to (never anyone else, and never holding up the action: see notify.server.ts).
+  const person = { email: t.email, name: t.name };
+  if (action === "make_admin" && t.role === "user") void notifyAddress(person, { kind: "admin_granted", by: await displayName(actor.userId, "A super-admin") });
+  else if (action === "remove_admin" && t.role === "admin") void notifyAddress(person, { kind: "admin_removed", by: await displayName(actor.userId, "A super-admin") });
+  else if (action === "suspend") void notifyAddress(person, { kind: "suspended" });
+  else if (action === "restore") void notifyAddress(person, { kind: "restored" });
+  else if (action === "reset_2fa") void notifyAddress(person, { kind: "two_factor_reset" });
   return out;
 }
 
