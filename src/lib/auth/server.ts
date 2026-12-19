@@ -21,7 +21,7 @@ import { Pool } from "pg";
 import { ensureDbReady, getPglite } from "../db";
 import { deliver, mailEnabled } from "../mail.server";
 import { assertProductionConfig, isProduction } from "../security/policy";
-import { notifyAddress } from "../notify.server";
+import { noteSignIn, notifyAddress } from "../notify.server";
 import { mailGate, type MailKind } from "./mail-gate";
 import { passwordChangedMail, resetMail, verificationMail, type AuthMail } from "./messages";
 import { pgliteDialect } from "./pglite-dialect";
@@ -189,6 +189,18 @@ export const auth = betterAuth({
       // The short-lived cookie that carries someone between "password right" and "code right".
       two_factor: { name: TWO_FACTOR_COOKIE },
       trust_device: { name: "__Host-openiotwx.trust_device" },
+    },
+  },
+
+  // A new session means someone just signed in (or signed up): remember the device, and tell people who asked to hear
+  // about a device we have not seen. Runs after the sign-in and never holds it up.
+  databaseHooks: {
+    session: {
+      create: {
+        after: async (session: { userId: string; userAgent?: string | null; ipAddress?: string | null }) => {
+          void noteSignIn(session);
+        },
+      },
     },
   },
 

@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { getSql } from "@/lib/db";
 import { buildPlan, type Task } from "@/lib/wizard/plan";
 import type { Answers } from "@/lib/wizard/types";
-import { displayName, notifyUser } from "@/lib/notify.server";
+import { displayName, notifyUser, notifyUsers } from "@/lib/notify.server";
 import { audit } from "./service.server";
 import {
   INVITE_DAYS,
@@ -68,8 +68,12 @@ export async function renameTeam(userId: string, teamId: string, name: string) {
 export async function deleteTeam(userId: string, teamId: string) {
   const sql = await getSql();
   await requireLeader(sql, teamId, userId);
+  // Whoever is in the team at this moment is told once it is gone (the person deleting it already knows).
+  const t = await sql<{ name: string }>`select name from teams where id = ${teamId}`;
+  const others = await sql<{ user_id: string }>`select user_id from team_members where team_id = ${teamId} and user_id <> ${userId}`;
   await sql`delete from teams where id = ${teamId}`;
   await audit(userId, "team.delete", teamId);
+  if (others.length) void notifyUsers(others.map((o) => o.user_id), { kind: "team_deleted", team: t[0]?.name ?? "", by: await displayName(userId, "A team leader") });
 }
 
 export type Member = { userId: string; name: string; email: string | null; role: TeamRole; skills: string[]; you: boolean };
@@ -252,7 +256,7 @@ export async function acceptInvite(userId: string, token: string): Promise<{ tea
   if (!i) throw new Error("This invitation link is not valid.");
   if (i.revoked_at) throw new Error("This invitation was cancelled. Ask the team leader for a new one.");
   if (i.expired) throw new Error("This invitation has expired. Ask the team leader for a new one.");
-  const me = await sql<{ email: string }>`select email from profiles where user_id = ${userId}`;
+  const me = await sql<{ email: string; name: string }>`select email, name from profiles where user_id = ${userId}`;
   if ((me[0]?.email ?? "").trim().toLowerCase() !== i.email) {
     throw new Error(`This invitation was sent to ${maskEmail(i.email)}. Sign in with that email address to join.`);
   }
@@ -264,6 +268,12 @@ export async function acceptInvite(userId: string, token: string): Promise<{ tea
   await sql`insert into team_members (team_id, user_id, role, skills) values (${i.team_id}, ${userId}, ${i.role}, ${i.skills ?? []}) on conflict (team_id, user_id) do nothing`;
   await sql`update team_invites set accepted_at = now() where id = ${i.id}`;
   await audit(userId, "team.join", i.team_id, { invite: i.id });
+  // The team's leaders hear that someone joined (they can switch this off on the account page).
+  const leaders = await sql<{ user_id: string }>`select user_id from team_members where team_id = ${i.team_id} and role = 'leader' and user_id <> ${userId}`;
+  if (leaders.length) {
+    const t = await sql<{ name: string }>`select name from teams where id = ${i.team_id}`;
+    void notifyUsers(leaders.map((l) => l.user_id), { kind: "team_joined", team: t[0]?.name ?? "", who: (me[0]?.name ?? "").trim() || "Someone new" });
+  }
   return { teamId: i.team_id, planId: i.plan_id };
 }
 
@@ -408,6 +418,14 @@ export async function setStationTeam(userId: string, stationId: string, teamId: 
   const rows = await sql<{ id: string }>`update stations set team_id = ${teamId} where id = ${stationId} and owner_id = ${userId} returning id`;
   if (!rows[0]) throw new Error("Station not found");
   await audit(userId, teamId ? "team.station.add" : "team.station.remove", stationId, { team: teamId });
+  // The teammates hear about a station that was shared with them (the owner knows).
+  if (teamId) {
+    const mates = await sql<{ user_id: string }>`select user_id from team_members where team_id = ${teamId} and user_id <> ${userId}`;
+    if (mates.length) {
+      const info = await sql<{ station: string; team: string }>`select s.name as station, t.name as team from stations s, teams t where s.id = ${stationId} and t.id = ${teamId}`;
+      void notifyUsers(mates.map((m) => m.user_id), { kind: "station_shared", team: info[0]?.team ?? "", station: info[0]?.station ?? "", by: await displayName(userId, "A teammate") });
+    }
+  }
 }
 
 /** A leader may take any station out of their team; an owner may always take their own out. */

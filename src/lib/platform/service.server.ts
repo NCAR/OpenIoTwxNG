@@ -27,7 +27,17 @@ export type Profile = {
   emailVerified: boolean;
   /** Not confirmed yet, and the site can send the email: they may sign in but cannot register stations (docs/EMAIL.md). */
   emailLimited: boolean;
+  /** Which optional emails this person wants (the account page's "Emails" card). Security emails are always sent. */
+  notify: NotifyPrefs;
 };
+
+export type NotifyPrefs = { team: boolean; silent: boolean; signin: boolean };
+
+export async function setNotifyPrefs(userId: string, p: NotifyPrefs): Promise<NotifyPrefs> {
+  const sql = await getSql();
+  await sql`update profiles set notify_team = ${p.team}, notify_silent = ${p.silent}, notify_signin = ${p.signin} where user_id = ${userId}`;
+  return p;
+}
 
 /** What an account that has not confirmed its email address is told when it tries to register a station. */
 export const EMAIL_NOT_CONFIRMED =
@@ -70,8 +80,8 @@ export async function ensureProfile(userId: string): Promise<Profile> {
     on conflict (user_id) do nothing`;
   if (decided === "superadmin") await sql`update profiles set role = 'superadmin' where user_id = ${userId} and role <> 'superadmin'`;
   else if (decided === "admin") await sql`update profiles set role = 'admin' where user_id = ${userId} and role = 'user'`;
-  const rows = await sql<{ user_id: string; email: string; name: string; role: Role; suspended: boolean }>`
-    select user_id, email, name, role, suspended from profiles where user_id = ${userId}`;
+  const rows = await sql<{ user_id: string; email: string; name: string; role: Role; suspended: boolean; notify_team: boolean; notify_silent: boolean; notify_signin: boolean }>`
+    select user_id, email, name, role, suspended, notify_team, notify_silent, notify_signin from profiles where user_id = ${userId}`;
   const p = rows[0];
   // A staff role only counts once the person has enrolled in two-step sign-in (when that is required). Until then they
   // are an ordinary user everywhere, so the role cannot be used with a password alone; they can still enrol.
@@ -89,6 +99,7 @@ export async function ensureProfile(userId: string): Promise<Profile> {
     twoFactorMandatory: p.role !== "user" && requireStaffTwoFactor(process.env),
     emailVerified: Boolean(u.emailVerified),
     emailLimited: requireVerifiedEmail(process.env) && !u.emailVerified,
+    notify: { team: p.notify_team, silent: p.notify_silent, signin: p.notify_signin },
   };
 }
 
@@ -550,12 +561,14 @@ export async function rotateKey(actor: { userId: string; role: Role }, id: strin
 
 export async function deleteStation(actor: { userId: string; role: Role }, id: string) {
   const sql = await getSql();
-  const rows = await sql<{ id: string }>`
-    delete from stations where id = ${id} and (${isStaff(actor.role)} or owner_id = ${actor.userId}) returning id`;
+  const rows = await sql<{ id: string; name: string; owner_id: string }>`
+    delete from stations where id = ${id} and (${isStaff(actor.role)} or owner_id = ${actor.userId}) returning id, name, owner_id`;
   if (!rows[0]) throw new Error("Station not found");
   await sql`delete from measurements where station_id = ${id}`;
   forgetKeys();
   await audit(actor.userId, "station.delete", id);
+  // Only when somebody other than the owner deleted it: the owner needs to know where it went.
+  if (rows[0].owner_id !== actor.userId) void notifyUser(rows[0].owner_id, { kind: "station_deleted", station: rows[0].name, by: await displayName(actor.userId, "An administrator") });
 }
 
 // ── series ───────────────────────────────────────────────────────────────────
@@ -720,6 +733,7 @@ export async function adminUserAction(
       await sql`delete from measurements where station_id in (select id from stations where owner_id = ${userId})`;
       await sql`delete from stations where owner_id = ${userId}`;
       await sql`delete from plans where user_id = ${userId}`;
+      await sql`delete from known_devices where user_id = ${userId}`;
       await sql`delete from profiles where user_id = ${userId}`;
       await sql`delete from "user" where id = ${userId}`; // sessions + accounts cascade
       forgetKeys();

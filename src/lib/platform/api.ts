@@ -16,6 +16,12 @@ export const getMe = createServerFn({ method: "GET" })
   .middleware([appUserMiddleware])
   .handler(async ({ context }) => context.profile);
 
+/** The person's choices about the optional emails (security emails are always sent). */
+export const saveNotifyPrefs = createServerFn({ method: "POST" })
+  .middleware([appUserMiddleware])
+  .validator(z.object({ team: z.boolean(), silent: z.boolean(), signin: z.boolean() }))
+  .handler(async ({ context, data }) => (await import("./service.server")).setNotifyPrefs(context.profile.userId, data));
+
 // ── plans ────────────────────────────────────────────────────────────────────
 
 export const listPlans = createServerFn({ method: "GET" })

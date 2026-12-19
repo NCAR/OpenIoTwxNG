@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { noticeFor, type NoticeEvent } from "./notices.ts";
+import { describeDevice } from "./device.ts";
+import { noticeFor, noticePref, type NoticeEvent } from "./notices.ts";
 
 const ORIGIN = "https://openiotwx.k8s.ucar.edu";
 
@@ -17,6 +18,14 @@ const ALL: NoticeEvent[] = [
   { kind: "team_role", team: "Lab", role: "member" },
   { kind: "key_rotated", station: "Roof", by: null },
   { kind: "key_rotated", station: "Roof", by: "Ada" },
+  { kind: "team_deleted", team: "Lab", by: "Ada" },
+  { kind: "team_joined", team: "Lab", who: "Cy" },
+  { kind: "station_deleted", station: "Roof", by: "Ada" },
+  { kind: "station_shared", team: "Lab", station: "Roof", by: "Ada" },
+  { kind: "station_silent", station: "Roof", hours: 6, lastSeen: "Fri, 18 Dec 2026 10:01 UTC" },
+  { kind: "station_back", station: "Roof" },
+  { kind: "new_device", device: "Chrome on Windows", when: "Fri, 18 Dec 2026 10:01 UTC", address: "203.0.113.7" },
+  { kind: "new_device", device: "Safari on iPhone or iPad", when: "Fri, 18 Dec 2026 10:01 UTC", address: null },
 ];
 
 describe("account notices", () => {
@@ -56,5 +65,31 @@ describe("account notices", () => {
     const m = noticeFor({ kind: "team_role", team: "Lab", role: "leader" }, null, undefined);
     assert.ok(m.text.startsWith("Hello,"));
     assert.ok(!m.html.includes("href=\"undefined"));
+  });
+
+  it("only the optional notices can be switched off, and each has one setting", () => {
+    const optional = ALL.filter((e) => noticePref(e.kind)).map((e) => e.kind);
+    assert.deepEqual([...new Set(optional)].sort(), ["new_device", "station_back", "station_shared", "station_silent", "team_joined"]);
+    assert.equal(noticePref("admin_granted"), null);
+    assert.equal(noticePref("suspended"), null);
+    assert.equal(noticePref("key_rotated"), null);
+    assert.equal(noticePref("new_device"), "notify_signin");
+  });
+
+  it("the silent-station email says how long and when it was last heard", () => {
+    const m = noticeFor({ kind: "station_silent", station: "Roof", hours: 6, lastSeen: "Fri, 18 Dec 2026 10:01 UTC" }, "Bo", ORIGIN);
+    assert.ok(m.text.includes("more than 6 hours") && m.text.includes("Fri, 18 Dec 2026 10:01 UTC"));
+  });
+});
+
+describe("describeDevice", () => {
+  it("names the browser and the system in a few words", () => {
+    assert.equal(describeDevice("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"), "Chrome on Windows");
+    assert.equal(describeDevice("Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/126.0 Safari/537.36 Edg/126.0"), "Edge on Windows");
+    assert.equal(describeDevice("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"), "Safari on iPhone or iPad");
+    assert.equal(describeDevice("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Gecko/20100101 Firefox/127.0"), "Firefox on a Mac");
+    assert.equal(describeDevice("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36"), "Chrome on Android");
+    assert.equal(describeDevice(""), "an unknown device");
+    assert.equal(describeDevice(null), "an unknown device");
   });
 });

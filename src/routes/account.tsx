@@ -11,6 +11,7 @@ import { useDraft, type Persisted } from "@/lib/wizard/store";
 import { confirmDialog } from "@/components/confirm-dialog";
 import { TwoFactorCard } from "@/components/two-factor-card";
 import { EmailConfirmCard } from "@/components/email-confirm-card";
+import { NotifyCard } from "@/components/notify-card";
 
 export const Route = createFileRoute("/account")({
   head: () => ({ meta: [{ title: "My system | OpenIoTwx" }] }),
@@ -99,6 +100,8 @@ function Account() {
       {me.data ? <EmailConfirmCard me={me.data} result={result} /> : null}
 
       {me.data ? <TwoFactorCard me={me.data} onChanged={() => void me.reload()} /> : null}
+
+      {me.data ? <NotifyCard initial={me.data.notify} /> : null}
 
       {fresh.length ? (
         <section className="mt-6 grid gap-3">
