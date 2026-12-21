@@ -106,7 +106,7 @@ function StationPage() {
       ) : null}
 
       {metrics.length ? (
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
           {metrics.map(([k, x]) => {
             const m = metricInfo(k);
             const on = chosen.includes(k);
@@ -123,17 +123,17 @@ function StationPage() {
                 onClick={() => toggle(k)}
                 aria-pressed={on}
                 title="Click to add or remove it from the chart, or drag it onto the chart"
-                className={cn("relative cursor-grab rounded-2xl border bg-card p-3 text-left active:cursor-grabbing", on ? "border-2 border-kelp" : "border-line")}
+                className={cn("relative cursor-grab rounded-xl border bg-card px-2.5 py-2 text-left active:cursor-grabbing", on ? "border-2 border-kelp" : "border-line")}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <p className="min-w-0 text-xs text-muted">{m.label}</p>
+                  <p className="min-w-0 truncate text-xs leading-tight text-muted" title={m.label}>{m.label}</p>
                   {on ? <span className="mt-0.5 size-3 shrink-0 rounded-full" style={{ background: colorOf(k) }} aria-hidden /> : null}
                 </div>
-                <p className={cn("mt-1 font-display text-2xl tabular-nums", old && "text-muted/60")} title={old ? "Last reading is more than 30 minutes old" : undefined}>
+                <p className={cn("mt-0.5 font-display text-lg leading-tight tabular-nums", old && "text-muted/60")} title={old ? "Last reading is more than 30 minutes old" : undefined}>
                   {Math.round(x.v * 100) / 100}
-                  <span className="ml-1 text-sm text-muted">{m.unit}</span>
+                  <span className="ml-1 text-xs text-muted">{m.unit}</span>
                 </p>
-                <p className="text-xs text-muted">{ago(x.t)}</p>
+                <p className="text-[11px] leading-tight text-muted">{ago(x.t)}</p>
               </button>
             );
           })}
