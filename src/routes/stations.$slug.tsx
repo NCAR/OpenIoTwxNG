@@ -14,6 +14,7 @@ import { openFlasherForStation } from "@/lib/wizard/flash-handoff";
 import { GdexPanel } from "@/components/gdex-panel";
 import { MultiChart, seriesColor } from "@/components/multi-chart";
 import { PlaceForm } from "@/components/location-fields";
+import { MRT_WINDOW_MIN } from "@/lib/platform/mrt";
 
 export const Route = createFileRoute("/stations/$slug")({
   head: () => ({ meta: [{ title: "Station | OpenIoTwx" }] }),
@@ -47,7 +48,7 @@ function StationPage() {
     );
   }
 
-  const { station, multi, canEdit, viaLink } = view.data;
+  const { station, multi, canEdit, viaLink, mrt } = view.data;
   const metrics = Object.entries(station.last_values);
   const names = metrics.map(([k]) => k);
   // The variables on the chart: what the reader picked, or the first one until they pick.
@@ -136,6 +137,25 @@ function StationPage() {
                 <p className="text-[11px] leading-tight text-muted">{ago(x.t)}</p>
               </button>
             );
+          }).flatMap((tile, i) => {
+            // The averaged MRT sits right after the live MRT tile.
+            const k = metrics[i][0];
+            if (!mrt || k !== mrt.key) return [tile];
+            return [
+              tile,
+              <div
+                key={`${k}-avg`}
+                className="rounded-xl border border-line bg-card px-2.5 py-2 text-left"
+                title={`Average of the last ${MRT_WINDOW_MIN} minutes (${mrt.n} readings): ${Math.round(mrt.avg * 10) / 10} °C before the correction.${mrt.provisional ? " The correction is provisional: it is a placeholder until this station has been compared with a reference instrument." : ""}`}
+              >
+                <p className="min-w-0 truncate text-xs leading-tight text-muted">Avg MRT cal</p>
+                <p className="mt-0.5 font-display text-lg leading-tight tabular-nums">
+                  {Math.round(mrt.calibrated * 10) / 10}
+                  <span className="ml-1 text-xs text-muted">°C</span>
+                </p>
+                <p className="text-[11px] leading-tight text-muted">{MRT_WINDOW_MIN}-min average</p>
+              </div>,
+            ];
           })}
         </div>
       ) : (

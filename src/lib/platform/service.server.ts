@@ -573,6 +573,16 @@ export async function deleteStation(actor: { userId: string; role: Role }, id: s
 
 // ── series ───────────────────────────────────────────────────────────────────
 
+/** Average of one variable over the last few minutes (raw readings). Used for the averaged MRT on the station board. */
+export async function recentAverage(stationId: string, metric: string, minutes: number): Promise<{ avg: number | null; n: number }> {
+  const sql = await getSql();
+  const rows = await sql.query<{ avg: number | null; n: string }>(
+    "select avg(value) as avg, count(*)::text as n from measurements where station_id = $1 and metric = $2 and time >= $3",
+    [stationId, metric, new Date(Date.now() - minutes * 60_000)],
+  );
+  return { avg: rows[0]?.avg == null ? null : Number(rows[0].avg), n: Number(rows[0]?.n ?? 0) };
+}
+
 export type SeriesPoint = { t: string; avg: number; min: number; max: number };
 
 /** Pick raw rows for short windows and the hourly rollup for long ones, bucketed so a chart never gets more than ~300 points. */

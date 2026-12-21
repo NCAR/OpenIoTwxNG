@@ -15,3 +15,5 @@ screenshots/
 
 # Arduino build output (the flasher file is copied from here by hand)
 firmware/**/build/
+
+data/
