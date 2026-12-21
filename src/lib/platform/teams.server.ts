@@ -77,7 +77,7 @@ export async function deleteTeam(userId: string, teamId: string) {
 }
 
 export type Member = { userId: string; name: string; email: string | null; role: TeamRole; skills: string[]; you: boolean };
-export type PendingInvite = { id: string; email: string; role: TeamRole; skills: string[]; expiresAt: string };
+export type PendingInvite = { id: string; email: string; role: TeamRole; skills: string[]; expiresAt: string; expired: boolean };
 export type TeamStation = { id: string; slug: string; name: string; ownerName: string; mine: boolean; isPublic: boolean; status: string; lastSeenAt: string | null; canRemove: boolean };
 export type TeamPlan = { id: string; name: string; mine: boolean; updatedAt: string; tasks: number; done: number };
 
@@ -103,10 +103,11 @@ export async function getTeam(userId: string, teamId: string) {
   const invites: PendingInvite[] =
     role === "leader"
       ? (
-          await sql<{ id: string; email: string; role: TeamRole; skills: string[]; expires_at: string }>`
-            select id, email, role, skills, expires_at from team_invites
-            where team_id = ${teamId} and accepted_at is null and revoked_at is null and expires_at > now() order by created_at desc`
-        ).map((i) => ({ id: i.id, email: i.email, role: i.role, skills: i.skills ?? [], expiresAt: i.expires_at }))
+          await sql<{ id: string; email: string; role: TeamRole; skills: string[]; expires_at: string; expired: boolean }>`
+            select id, email, role, skills, expires_at, (expires_at <= now()) as expired from team_invites
+            where team_id = ${teamId} and accepted_at is null and revoked_at is null and expires_at > now() - interval '30 days'
+            order by created_at desc limit 50`
+        ).map((i) => ({ id: i.id, email: i.email, role: i.role, skills: i.skills ?? [], expiresAt: i.expires_at, expired: i.expired }))
       : [];
   const planRows = await sql<{ id: string; user_id: string; name: string; updated_at: string; data: Json }>`
     select id, user_id, name, updated_at, data from plans where team_id = ${teamId} order by updated_at desc limit 100`;
@@ -215,6 +216,20 @@ export async function createInvite(
   const t = await sql<{ name: string }>`select name from teams where id = ${teamId}`;
   await audit(userId, "team.invite", teamId, { invite: rows[0].id });
   return { id: rows[0].id, email, token, teamName: t[0]?.name ?? "" };
+}
+
+/**
+ * Send an invitation again: a fresh link and a fresh 14 days, with the same role, skills and plan as before. The old link stops working
+ * (createInvite replaces it). Works for waiting invitations and for ones that ran out in the last 30 days.
+ */
+export async function resendInvite(userId: string, teamId: string, inviteId: string): Promise<InviteResult> {
+  const sql = await getSql();
+  await requireLeader(sql, teamId, userId);
+  const r = await sql<{ email: string; role: TeamRole; skills: string[]; plan_id: string | null }>`
+    select email, role, skills, plan_id from team_invites
+    where id = ${inviteId} and team_id = ${teamId} and accepted_at is null and revoked_at is null`;
+  if (!r[0]) throw new Error("That invitation is no longer there. Invite them again.");
+  return createInvite(userId, teamId, { email: r[0].email, role: r[0].role, skills: r[0].skills, planId: r[0].plan_id });
 }
 
 export async function revokeInvite(userId: string, teamId: string, inviteId: string) {

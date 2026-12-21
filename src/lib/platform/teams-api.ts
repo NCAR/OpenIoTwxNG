@@ -64,19 +64,32 @@ export const inviteToTeam = createServerFn({ method: "POST" })
   .validator(z.object({ id, email: z.string().trim().min(3).max(254), role: role.default("member"), skills: z.array(z.string().max(20)).max(10).optional(), planId: id.nullable().optional() }))
   .handler(async ({ context, data }) => {
     const inv = await (await svc()).createInvite(context.profile.userId, data.id, { email: data.email, role: data.role, skills: data.skills, planId: data.planId ?? null });
-    const { getRequest } = await import("@tanstack/react-start/server");
-    let origin = (process.env.BETTER_AUTH_URL ?? "").trim().replace(/\/+$/, "");
-    if (!origin) origin = new URL(getRequest().url).origin;
-    const link = `${origin}/join/${inv.token}`;
-    const { mailEnabled, deliver } = await import("@/lib/mail.server");
-    let emailed = false;
-    if (mailEnabled()) {
-      const { teamInviteMail, cleanName } = await import("@/lib/auth/messages");
-      const mail = teamInviteMail({ inviter: cleanName(context.profile.name), team: inv.teamName, url: link, days: 14 });
-      emailed = (await deliver({ to: inv.email, ...mail })).ok;
-    }
-    return { inviteId: inv.id, email: inv.email, emailed, link: emailed ? null : link };
+    return sendInvite(inv, context.profile.name);
   });
+
+/** Send the invitation again (new link, new 14 days, same role). Same result shape as inviteToTeam. */
+export const resendTeamInvite = createServerFn({ method: "POST" })
+  .middleware([appUserMiddleware])
+  .validator(z.object({ id, inviteId: id }))
+  .handler(async ({ context, data }) => {
+    const inv = await (await svc()).resendInvite(context.profile.userId, data.id, data.inviteId);
+    return sendInvite(inv, context.profile.name);
+  });
+
+async function sendInvite(inv: { id: string; email: string; token: string; teamName: string }, inviterName: string) {
+  const { getRequest } = await import("@tanstack/react-start/server");
+  let origin = (process.env.BETTER_AUTH_URL ?? "").trim().replace(/\/+$/, "");
+  if (!origin) origin = new URL(getRequest().url).origin;
+  const link = `${origin}/join/${inv.token}`;
+  const { mailEnabled, deliver } = await import("@/lib/mail.server");
+  let emailed = false;
+  if (mailEnabled()) {
+    const { teamInviteMail, cleanName } = await import("@/lib/auth/messages");
+    const mail = teamInviteMail({ inviter: cleanName(inviterName), team: inv.teamName, url: link, days: 14 });
+    emailed = (await deliver({ to: inv.email, ...mail })).ok;
+  }
+  return { inviteId: inv.id, email: inv.email, emailed, link: emailed ? null : link };
+}
 
 export const cancelTeamInvite = createServerFn({ method: "POST" })
   .middleware([appUserMiddleware])

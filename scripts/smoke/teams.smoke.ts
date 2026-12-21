@@ -17,8 +17,17 @@ const answers = { ...blankAnswers(), intent: "community" as const, place: "home"
 const { id: planId } = await savePlan("ua", { name: "Plan A", configId: null, stationCount: 1, data: { answers, siteName: "Yard" } });
 await T.setPlanTeam("ua", planId, tid);
 
-const inv = await T.createInvite("ua", tid, { email: " Ben@Example.org ", role: "member", skills: ["print", "bogus"], planId });
+let inv = await T.createInvite("ua", tid, { email: " Ben@Example.org ", role: "member", skills: ["print", "bogus"], planId });
 assert.equal((await T.previewInvite(inv.token)).status, "ok");
+// Send again: a leader gets a fresh link, the old one stops working, and role and plan carry over; a non-leader cannot.
+await assert.rejects(T.resendInvite("ub", tid, inv.id), /Only a team leader|not found/);
+const oldToken = inv.token;
+inv = await T.resendInvite("ua", tid, inv.id);
+assert.notEqual(inv.token, oldToken);
+assert.notEqual((await T.previewInvite(oldToken)).status, "ok");
+assert.equal((await T.previewInvite(inv.token)).status, "ok");
+assert.equal((await T.getTeam("ua", tid))!.invites.filter((i) => i.email === "ben@example.org").length, 1);
+await assert.rejects(T.resendInvite("ua", tid, "00000000-0000-0000-0000-000000000000"), /no longer there/);
 await assert.rejects(T.acceptInvite("uc", inv.token), /sent to be\*+@example\.org/);
 await assert.rejects(T.createInvite("ub", tid, { email: "x@y.org", role: "member" }), /Only a team leader|not found/);
 const joined = await T.acceptInvite("ub", inv.token);

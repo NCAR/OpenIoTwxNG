@@ -10,6 +10,7 @@ import {
   cancelTeamInvite,
   deleteMyTeam,
   inviteToTeam,
+  resendTeamInvite,
   loosePlans,
   shareStationWithTeam,
   stationsToAdd,
@@ -74,6 +75,13 @@ function TeamPage() {
   const { team, role, members, invites, plans, stations } = view.data;
   const leader = role === "leader";
   const openPlan = plans.find((p) => p.id === planParam) ?? null;
+
+  async function resend(inviteId: string) {
+    setBusy(true);
+    const r = await act(() => resendTeamInvite({ data: { id, inviteId } }));
+    setBusy(false);
+    if (r) setSent({ email: r.email, emailed: r.emailed, link: r.link });
+  }
 
   async function invite(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -235,11 +243,16 @@ function TeamPage() {
                   {invites.map((i) => (
                     <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
                       <span>
-                        {i.email} <span className="text-muted">· {i.role === "leader" ? "leader" : "member"} · until {new Date(i.expiresAt).toLocaleDateString()}</span>
+                        {i.email} <span className="text-muted">· {i.role === "leader" ? "leader" : "member"} · {i.expired ? "ran out" : "until"} {new Date(i.expiresAt).toLocaleDateString()}</span>
                       </span>
+                      <span className="flex gap-3">
+                      <button type="button" className="text-sm underline" disabled={busy} onClick={() => void resend(i.id)}>
+                        Send again
+                      </button>
                       <button type="button" className="text-sm underline" onClick={() => void act(() => cancelTeamInvite({ data: { id, inviteId: i.id } }), "Invitation cancelled")}>
                         Cancel
                       </button>
+                      </span>
                     </li>
                   ))}
                 </ul>
