@@ -119,14 +119,31 @@ test("the spike filter takes the lowest within the window either side and ignore
   assert.deepEqual(lowestNear([null, null], 2), [null, null]);
 });
 
-test("a one-minute gust does not show on the averaged line", async () => {
-  const { averagedMrtLine } = await import("./mrt.ts");
+test("a gust in the wind barely moves the averaged line", async () => {
+  const { averagedMrtLine, minuteGrid, mrtFormula } = await import("./mrt.ts");
   const t0 = Date.UTC(2026, 0, 1, 19, 0, 0);
-  const calm = Array.from({ length: 40 }, (_, i) => ({ t: t0 + i * 60_000, mrt: 30, air: 22 }));
-  const gust = calm.map((p, i) => (i === 30 ? { ...p, mrt: 90 } : p));
+  const n = 120;
+  const ser = (f: (i: number) => number) => Array.from({ length: n }, (_, i) => ({ t: t0 + i * 60_000, v: f(i) }));
+  const calm = minuteGrid({ globe: ser(() => 34), air: ser(() => 22), wind: ser(() => 0.3) }, t0, t0 + (n - 1) * 60_000);
+  const gust = minuteGrid({ globe: ser(() => 34), air: ser(() => 22), wind: ser((i) => (i >= 60 && i < 63 ? 1.8 : 0.3)) }, t0, t0 + (n - 1) * 60_000);
   const a = averagedMrtLine(calm, null);
   const b = averagedMrtLine(gust, null);
-  assert.equal(b.at(-1)!.raw, a.at(-1)!.raw);
+  const at = (l: typeof a) => l.find((p) => new Date(p.t).getTime() === t0 + 61 * 60_000)!;
+  const instantaneous = (mrtFormula(34, 22, 1.8) ?? 0) - (mrtFormula(34, 22, 0.3) ?? 0);
+  assert.ok(instantaneous > 15); // the moment itself jumps a lot
+  assert.ok(Math.abs(at(b).raw - at(a).raw) < 3); // averaged over the hour it does not
+});
+
+test("the averaged line follows a lasting change and is smooth", async () => {
+  const { averagedMrtLine } = await import("./mrt.ts");
+  const t0 = Date.UTC(2026, 0, 1, 19, 0, 0);
+  const pts = Array.from({ length: 240 }, (_, i) => ({ t: t0 + i * 60_000, mrt: i < 120 ? 20 : 50, air: 20, globe: 18, wind: null }));
+  const line = averagedMrtLine(pts, null);
+  const early = line.find((p) => new Date(p.t).getTime() === t0 + 10 * 60_000)!;
+  const late = line.find((p) => new Date(p.t).getTime() === t0 + 230 * 60_000)!;
+  assert.ok(early.raw < 21 && late.raw > 49);
+  const steps = line.slice(1).map((p, i) => Math.abs(p.raw - line[i].raw));
+  assert.ok(Math.max(...steps) < 1.5); // a 30 degree step is spread over the hour, about 0.5 a minute
 });
 
 test("the minute table carries air forward for 10 minutes and uses the formula on the three inputs", async () => {

@@ -89,24 +89,27 @@ export function MultiChart({
   const [hover, setHover] = useState<{ x: number; px: number; py: number } | null>(null);
   const [over, setOver] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const outer = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(760);
-  // Follow the width of the box the chart sits in. The box is a different element in the table view, so look again when that changes,
-  // and also when the window is resized, so the chart always fills the card.
+  // The chart is as wide as the card it sits in. The card is measured, not the chart's own box: the box takes the width of the chart
+  // inside it, so a width measured once would stay for good after the window got wider.
   useEffect(() => {
-    const el = box.current;
+    const el = outer.current;
     if (!el) return;
-    const measure = () => setWidth(Math.max(320, el.clientWidth));
+    const measure = () => {
+      const cs = getComputedStyle(el);
+      const inner = el.clientWidth - parseFloat(cs.paddingLeft || "0") - parseFloat(cs.paddingRight || "0");
+      setWidth(Math.max(320, Math.floor(inner)));
+    };
     measure();
     window.addEventListener("resize", measure);
-    if (typeof ResizeObserver === "undefined") return () => window.removeEventListener("resize", measure);
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    if (el.parentElement) ro.observe(el.parentElement);
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    ro?.observe(el);
     return () => {
       window.removeEventListener("resize", measure);
-      ro.disconnect();
+      ro?.disconnect();
     };
-  }, [table]);
+  }, []);
 
   const rows = useMemo(() => {
     const out: Record<string, Row[]> = {};
@@ -297,6 +300,7 @@ export function MultiChart({
 
   return (
     <div
+      ref={outer}
       className={cn("rounded-2xl border bg-card p-3 transition-colors", over ? "border-kelp ring-2 ring-kelp/30" : "border-line")}
       onDragOver={(e) => {
         if (onDropMetric && e.dataTransfer.types.includes("text/x-metric")) { e.preventDefault(); setOver(true); }

@@ -189,10 +189,10 @@ export const stationView = createServerFn({ method: "GET" })
     // Several variables at once (for the overlay / side-by-side chart): only ones this reader may see.
     const { findMrtKey, findMrtInputs, MRT_AVG_KEY, MRT_WINDOW_MIN, averagedMrtLine, correctMrtForTime, daylightWeight, minuteGrid, MRT_ABOVE_GLOBE, MRT_MIN_READINGS, mrtFromInputs, rollingMrtAverage } = await import("./mrt");
     const place = station.latitude != null && station.longitude != null ? { lat: station.latitude, lon: station.longitude } : null;
-    // The minute-level table the averaged MRT is made from, for `minutes` minutes back (plus 20 for the average to warm up).
+    // The minute-level table the averaged MRT is made from, for `minutes` minutes back (plus half the averaging window before it, so the first points are averaged on both sides).
     const minuteTable = async (minutes: number) => {
       const to = Date.now();
-      const from = new Date(to - (minutes + 20) * 60_000);
+      const from = new Date(to - (minutes + MRT_WINDOW_MIN / 2 + 5) * 60_000);
       const [globe, air, wind] = inputs ? await Promise.all([inputs.globe, inputs.air, inputs.wind].map((k) => svc.stationMinuteSeries(station.id, k, from))) : [undefined, undefined, undefined];
       const stored = !inputs && mrtKey ? await svc.stationMinuteSeries(station.id, mrtKey, from) : undefined;
       return minuteGrid({ globe, air, wind, mrt: stored }, from.getTime(), to);

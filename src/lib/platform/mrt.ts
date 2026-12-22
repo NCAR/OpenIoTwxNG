@@ -8,7 +8,7 @@
  * reference instrument. `MRT_CALIBRATION` is therefore null and the board shows the plain average. When real numbers exist, set it
  * to { factor, offset } (calibrated = factor × average + offset); the board then labels the tile "Avg MRT cal" by itself.
  */
-export const MRT_WINDOW_MIN = 15;
+export const MRT_WINDOW_MIN = 60;
 export const MRT_CALIBRATION: { factor: number; offset: number } | null = null;
 /** Fewer readings than this in the window is too little to average. */
 export const MRT_MIN_READINGS = 3;
@@ -155,10 +155,8 @@ export function mrtFromInputs(series: { globe: Pt[]; air: Pt[]; wind: Pt[] }, mi
 export const MRT_DAY_OFFSET = 7;
 /** The lowest-of window is 11 minutes wide (5 either side): an episode shorter than that is cancelled, a rise that lasts passes through. */
 export const SPIKE_HALF_WINDOW_MIN = 5;
-/** The averaged MRT is held above the globe's highest reading of the last 15 minutes plus this: in the sun the MRT is above the globe. */
-export const MRT_ABOVE_GLOBE = 1.5;
-/** The finished line is averaged once more over this many minutes, so that the floor following the globe's wiggles does not show. */
-export const MRT_FINAL_SMOOTH_MIN = 10;
+/** The averaged MRT is held above the (equally averaged) globe temperature plus this: in the sun the MRT is above the globe. */
+export const MRT_ABOVE_GLOBE = 1;
 
 const RAD = Math.PI / 180;
 
@@ -214,57 +212,49 @@ export function lowestNear(values: (number | null)[], half = SPIKE_HALF_WINDOW_M
   });
 }
 
-export type FineMrtPoint = { t: number; mrt: number | null; air: number | null; globe?: number | null };
+export type FineMrtPoint = { t: number; mrt: number | null; air: number | null; globe?: number | null; wind?: number | null };
 export type AveragedMrtPoint = { t: string; /** after the filter and the 15-minute mean, before the time-of-day correction */ raw: number; avg: number; min: number; max: number; n: number };
 
 /**
- * Per-minute MRT (and air, globe) in, the averaged MRT out, one point per input minute that has an answer. `place` is the
- * station's latitude and longitude; without it the time-of-day correction cannot be worked out and is skipped.
- * Steps: lowest of +-5 minutes, 15-minute mean, time-of-day correction, a floor at the globe's highest value of the last 15
- * minutes plus MRT_ABOVE_GLOBE, and last a 10-minute mean so that the floor following the globe's wiggles does not show.
+ * The averaged MRT: per-minute globe, air and wind in, a smooth line out. At each minute the three readings are averaged over
+ * MRT_WINDOW_MIN minutes centred on it (only up to the newest reading at the live end), the formula is applied once to those
+ * averages, and the time-of-day correction is applied. A line like that has no spikes from gusts and does not lag the globe;
+ * it matches what the hourly view of the same data shows. Stations without the three inputs average their own MRT instead.
+ * `place` is the station's latitude and longitude; without it the time-of-day correction is skipped.
  */
 export function averagedMrtLine(minutes: FineMrtPoint[], place: { lat: number; lon: number } | null, window = MRT_WINDOW_MIN): AveragedMrtPoint[] {
-  const filtered = lowestNear(minutes.map((m) => m.mrt));
-  const pre: { i: number; raw: number; value: number; n: number }[] = [];
-  let lo = 0;
-  for (let i = 0; i < minutes.length; i++) {
-    while (minutes[lo].t <= minutes[i].t - window * 60_000) lo++;
-    let s = 0;
-    let n = 0;
-    let sa = 0;
-    let na = 0;
-    let gTop = -Infinity;
-    for (let j = lo; j <= i; j++) {
-      const f = filtered[j];
-      if (f !== null) {
-        s += f;
-        n += 1;
-      }
-      const a = minutes[j].air;
-      if (a !== null && Number.isFinite(a)) {
-        sa += a;
-        na += 1;
-      }
-      const gv = minutes[j].globe;
-      if (gv != null && Number.isFinite(gv) && gv > gTop) gTop = gv;
-    }
-    if (!n) continue;
-    const raw = s / n;
-    const air = na ? sa / na : null;
-    let value = place ? correctMrtForTime(raw, air, daylightWeight(new Date(minutes[i].t), place.lat, place.lon)) : raw;
-    // never below the globe: the correction must not drag it under, and the globe can rise faster than its own mean
-    if (gTop > -Infinity) value = Math.max(value, gTop + MRT_ABOVE_GLOBE);
-    pre.push({ i, raw, value, n });
-  }
+  const half = (window / 2) * 60_000;
   const out: AveragedMrtPoint[] = [];
-  let k = 0;
-  for (let p = 0; p < pre.length; p++) {
-    const t = minutes[pre[p].i].t;
-    while (minutes[pre[k].i].t <= t - MRT_FINAL_SMOOTH_MIN * 60_000) k++;
-    let sum = 0;
-    for (let q = k; q <= p; q++) sum += pre[q].value;
-    const v = sum / (p - k + 1);
-    out.push({ t: new Date(t).toISOString(), raw: pre[p].raw, avg: v, min: v, max: v, n: pre[p].n });
+  let lo = 0;
+  let hi = 0;
+  for (let i = 0; i < minutes.length; i++) {
+    while (minutes[lo].t < minutes[i].t - half) lo++;
+    while (hi + 1 < minutes.length && minutes[hi + 1].t <= minutes[i].t + half) hi++;
+    let sg = 0, ng = 0, sa = 0, na = 0, sw = 0, nw = 0, sm = 0, nm = 0;
+    for (let j = lo; j <= hi; j++) {
+      const p = minutes[j];
+      if (p.globe != null && Number.isFinite(p.globe)) { sg += p.globe; ng += 1; }
+      if (p.air != null && Number.isFinite(p.air)) { sa += p.air; na += 1; }
+      if (p.wind != null && Number.isFinite(p.wind)) { sw += p.wind; nw += 1; }
+      if (p.mrt != null && Number.isFinite(p.mrt)) { sm += p.mrt; nm += 1; }
+    }
+    const air = na ? sa / na : null;
+    const globe = ng ? sg / ng : null;
+    let raw: number | null = null;
+    let n = 0;
+    if (ng && na && nw) {
+      raw = mrtFormula(sg / ng, sa / na, sw / nw);
+      n = Math.min(ng, na, nw);
+    }
+    if (raw === null && nm) {
+      raw = sm / nm;
+      n = nm;
+    }
+    if (raw === null) continue;
+    let value = place ? correctMrtForTime(raw, air, daylightWeight(new Date(minutes[i].t), place.lat, place.lon)) : raw;
+    // never below the globe (its smoothed value plus a margin): the correction must not drag it under
+    if (globe !== null) value = Math.max(value, globe + MRT_ABOVE_GLOBE);
+    out.push({ t: new Date(minutes[i].t).toISOString(), raw, avg: value, min: value, max: value, n });
   }
   return out;
 }
@@ -302,7 +292,7 @@ export function minuteGrid(src: { globe?: MinuteSeries; air?: MinuteSeries; wind
     } else {
       mrt = m.get(k) ?? null;
     }
-    out.push({ t: k * 60_000, mrt, air, globe: g.get(k) ?? null });
+    out.push({ t: k * 60_000, mrt, air, globe: g.get(k) ?? null, wind: w.get(k) ?? null });
   }
   return out;
 }
