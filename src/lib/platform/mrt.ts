@@ -17,6 +17,8 @@ export const MRT_GLOBE_LEAD_MIN = 4;
 export const MRT_SLOPE_HALF_MIN = 12;
 /** When the globe is this many degrees warmer than the air, it counts as fully heated by the sun whatever the sun's height. */
 export const MRT_GLOBE_WARM_K = 4;
+/** The finished line is averaged once more, twice, over this many minutes either side. */
+export const MRT_FINAL_SMOOTH_MIN = 10;
 export const MRT_CALIBRATION: { factor: number; offset: number } | null = null;
 /** Fewer readings than this in the window is too little to average. */
 export const MRT_MIN_READINGS = 3;
@@ -267,6 +269,7 @@ export function averagedMrtLine(minutes: FineMrtPoint[], place: { lat: number; l
     return n >= 5 && d > 0 ? (n * sxy - sx * sy) / d : 0;
   });
   const out: AveragedMrtPoint[] = [];
+  const floors: (number | null)[] = [];
   let lw = 0;
   let lg = 0;
   let ld = 0;
@@ -309,10 +312,32 @@ export function averagedMrtLine(minutes: FineMrtPoint[], place: { lat: number; l
       const heated = sun > 0 && globeLed !== null && a.mean !== null ? Math.max(0, Math.min(1, (globeLed - a.mean) / MRT_GLOBE_WARM_K)) : 0;
       value = correctMrtForTime(raw, a.mean, Math.max(sun, heated));
     }
-    // never below the globe (its smoothed value plus a margin): the correction must not drag it under
-    if (globe !== null) value = Math.max(value, globe + MRT_ABOVE_GLOBE);
     out.push({ t: new Date(t).toISOString(), raw, avg: value, min: value, max: value, n });
+    floors.push(globe !== null ? globe + MRT_ABOVE_GLOBE : null);
   }
+  // A last smoothing, twice, over MRT_FINAL_SMOOTH_MIN minutes either side, so the line is a calm curve.
+  for (let pass = 0; pass < 2; pass++) {
+    const src = out.map((p) => p.avg);
+    const times = out.map((p) => new Date(p.t).getTime());
+    let lo = 0;
+    for (let i = 0; i < out.length; i++) {
+      while (times[lo] < times[i] - MRT_FINAL_SMOOTH_MIN * 60_000) lo++;
+      let sum = 0;
+      let c = 0;
+      for (let j = lo; j < out.length && times[j] <= times[i] + MRT_FINAL_SMOOTH_MIN * 60_000; j++) {
+        sum += src[j];
+        c += 1;
+      }
+      out[i].avg = sum / c;
+    }
+  }
+  // never below the globe (its smoothed value plus a margin): the correction must not drag it under
+  out.forEach((p, i) => {
+    const fl = floors[i];
+    if (fl !== null && p.avg < fl) p.avg = fl;
+    p.min = p.avg;
+    p.max = p.avg;
+  });
   return out;
 }
 

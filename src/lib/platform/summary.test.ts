@@ -16,6 +16,11 @@ test("understands the legacy gateway names and the MRT the device sends", () => 
   assert.match(s[1], /Mean radiant temperature is 41\.0 °C, higher/);
 });
 
+test("uses the averaged MRT when the station has one", () => {
+  const s = summarize({ bme680_temperature: v(9.2), gbt_ws_mrt: v(30) }, NOW, 5.9);
+  assert.match(s[1], /Mean radiant temperature is 5\.9 °C, lower/);
+});
+
 test("says nothing when there is nothing to say", () => {
   assert.deepEqual(summarize({}, NOW), []);
 });

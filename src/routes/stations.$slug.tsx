@@ -96,7 +96,7 @@ function StationPage() {
   }
   const colorOf = (k: string) => seriesColor(slots.current[k] ?? 0);
   const toggle = (k: string) => setPicked(chosen.includes(k) ? (chosen.length > 1 ? chosen.filter((x) => x !== k) : chosen) : [...chosen, k].slice(0, 6));
-  const summary = summarize(station.last_values);
+  const summary = summarize(station.last_values, Date.now(), mrt ? (mrt.calibrated ?? mrt.avg) : null);
   const origin = typeof window === "undefined" ? "" : window.location.origin;
 
   async function act<T>(fn: () => Promise<T>, done?: string): Promise<T | undefined> {
@@ -189,8 +189,11 @@ function StationPage() {
             if (!mrt || k !== mrt.key) return [tile];
             return [
               tile,
-              <button
+              <div
                 key={`${k}-avg`}
+                className={cn("relative rounded-xl border bg-card px-2.5 py-2 text-left", chosen.includes(MRT_AVG_KEY) ? "border-2 border-kelp" : "border-line")}
+              >
+              <button
                 type="button"
                 draggable
                 onDragStart={(e) => {
@@ -199,8 +202,8 @@ function StationPage() {
                 }}
                 onClick={() => toggle(MRT_AVG_KEY)}
                 aria-pressed={chosen.includes(MRT_AVG_KEY)}
-                className={cn("relative cursor-grab rounded-xl border bg-card px-2.5 py-2 text-left active:cursor-grabbing", chosen.includes(MRT_AVG_KEY) ? "border-2 border-kelp" : "border-line")}
-                title={`Wind and air averaged over about an hour, the globe followed closely with its rate of change (${mrt.n} readings).${mrt.calibrated != null ? ` ${Math.round(mrt.avg * 10) / 10} °C before the correction. Corrected for the time of day: ${MRT_DAY_OFFSET} °C lower at solar noon, the air temperature at night.` : ""} Click to add or remove it from the chart, or drag it onto the chart.`}
+                className="block w-full cursor-grab text-left active:cursor-grabbing"
+                title={`Averaged and calibrated mean radiant temperature (${mrt.n} readings).${mrt.calibrated != null ? ` ${Math.round(mrt.avg * 10) / 10} °C before the time-of-day correction.` : ""} Click to add or remove it from the chart, or drag it onto the chart.`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <p className="min-w-0 break-words text-[11px] leading-tight text-muted">{mrt.calibrated != null ? "Avg MRT cal" : "Avg MRT"}</p>
@@ -210,8 +213,14 @@ function StationPage() {
                   {Math.round((mrt.calibrated ?? mrt.avg) * 10) / 10}
                   <span className="ml-1 text-xs text-muted">°C</span>
                 </p>
-                <p className="text-[11px] leading-tight text-muted">smoothed, follows the globe</p>
-              </button>,
+              </button>
+              <p className="text-[11px] leading-tight text-muted">
+                averaged and{" "}
+                <Link to="/mrt-calibration" className="text-kelp underline underline-offset-2">
+                  calibrated
+                </Link>
+              </p>
+              </div>,
             ];
           })}
         </div>

@@ -9,173 +9,64 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AccountRouteImport } from './routes/account'
-import { Route as AdminRouteImport } from './routes/admin'
-import { Route as AnalysisRouteImport } from './routes/analysis'
-import { Route as ChatEmbedRouteImport } from './routes/chat-embed'
-import { Route as ChordsRouteImport } from './routes/chords'
-import { Route as CommunityRouteImport } from './routes/community'
-import { Route as ContactRouteImport } from './routes/contact'
-import { Route as DeployRouteImport } from './routes/deploy'
-import { Route as FederationRouteImport } from './routes/federation'
-import { Route as FlashRouteImport } from './routes/flash'
-import { Route as ForecastRouteImport } from './routes/forecast'
-import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
-import { Route as InstrumentsDotjsonRouteImport } from './routes/instruments[.]json'
-import { Route as LibraryRouteImport } from './routes/library'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as MapRouteImport } from './routes/map'
-import { Route as NewsRouteImport } from './routes/news'
-import { Route as PlanRouteImport } from './routes/plan'
-import { Route as RaspberryPiRouteImport } from './routes/raspberry-pi'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as SitesDotjsonRouteImport } from './routes/sites[.]json'
-import { Route as TrackRouteImport } from './routes/track'
-import { Route as VarsDotjsonRouteImport } from './routes/vars[.]json'
 import { Route as WizardRouteImport } from './routes/wizard'
-import { Route as AdminLoginRouteImport } from './routes/admin_.login'
-import { Route as ApiHealthRouteImport } from './routes/api/health'
-import { Route as ApiIngestRouteImport } from './routes/api/ingest'
-import { Route as GdexIndexRouteImport } from './routes/gdex.index'
-import { Route as GdexDatasetDotjsonRouteImport } from './routes/gdex.dataset[.]json'
-import { Route as GdexManifestDotjsonRouteImport } from './routes/gdex.manifest[.]json'
-import { Route as HubSplatRouteImport } from './routes/hub.$'
-import { Route as InstrumentsFileRouteImport } from './routes/instruments.$file'
-import { Route as JoinTokenRouteImport } from './routes/join.$token'
-import { Route as MeasurementsUrl_createRouteImport } from './routes/measurements.url_create'
-import { Route as PIdRouteImport } from './routes/p.$id'
-import { Route as StationsIndexRouteImport } from './routes/stations.index'
-import { Route as StationsSlugRouteImport } from './routes/stations.$slug'
+import { Route as VarsDotjsonRouteImport } from './routes/vars[.]json'
+import { Route as TrackRouteImport } from './routes/track'
+import { Route as SitesDotjsonRouteImport } from './routes/sites[.]json'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as RaspberryPiRouteImport } from './routes/raspberry-pi'
+import { Route as PlanRouteImport } from './routes/plan'
+import { Route as NewsRouteImport } from './routes/news'
+import { Route as MrtCalibrationRouteImport } from './routes/mrt-calibration'
+import { Route as MapRouteImport } from './routes/map'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as LibraryRouteImport } from './routes/library'
+import { Route as InstrumentsDotjsonRouteImport } from './routes/instruments[.]json'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as ForecastRouteImport } from './routes/forecast'
+import { Route as FlashRouteImport } from './routes/flash'
+import { Route as FederationRouteImport } from './routes/federation'
+import { Route as DeployRouteImport } from './routes/deploy'
+import { Route as ContactRouteImport } from './routes/contact'
+import { Route as CommunityRouteImport } from './routes/community'
+import { Route as ChordsRouteImport } from './routes/chords'
+import { Route as ChatEmbedRouteImport } from './routes/chat-embed'
+import { Route as AnalysisRouteImport } from './routes/analysis'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AccountRouteImport } from './routes/account'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as TeamsIndexRouteImport } from './routes/teams.index'
+import { Route as StationsIndexRouteImport } from './routes/stations.index'
+import { Route as GdexIndexRouteImport } from './routes/gdex.index'
 import { Route as TeamsIdRouteImport } from './routes/teams.$id'
-import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
-import { Route as ApiFederationHubRouteImport } from './routes/api/federation.hub'
-import { Route as ApiFlasherStationRouteImport } from './routes/api/flasher.station'
-import { Route as ApiGdexReleaseRouteImport } from './routes/api/gdex.release'
-import { Route as ApiIngestBulkRouteImport } from './routes/api/ingest.bulk'
-import { Route as ApiIngestGatewayRouteImport } from './routes/api/ingest.gateway'
+import { Route as StationsSlugRouteImport } from './routes/stations.$slug'
+import { Route as PIdRouteImport } from './routes/p.$id'
+import { Route as MeasurementsUrl_createRouteImport } from './routes/measurements.url_create'
+import { Route as JoinTokenRouteImport } from './routes/join.$token'
+import { Route as InstrumentsFileRouteImport } from './routes/instruments.$file'
+import { Route as HubSplatRouteImport } from './routes/hub.$'
+import { Route as GdexManifestDotjsonRouteImport } from './routes/gdex.manifest[.]json'
+import { Route as GdexDatasetDotjsonRouteImport } from './routes/gdex.dataset[.]json'
+import { Route as ApiIngestRouteImport } from './routes/api/ingest'
+import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as AdminLoginRouteImport } from './routes/admin_.login'
 import { Route as LinkedHubSlugRouteImport } from './routes/linked.$hub.$slug'
-import { Route as ApiFederationJobsIdRouteImport } from './routes/api/federation.jobs.$id'
-import { Route as ApiFederationJobsNextRouteImport } from './routes/api/federation.jobs.next'
-import { Route as ApiStationsSlugCsvRouteImport } from './routes/api/stations.$slug.csv'
-import { Route as ApiV1DataFileRouteImport } from './routes/api.v1.data.$file'
+import { Route as ApiIngestGatewayRouteImport } from './routes/api/ingest.gateway'
+import { Route as ApiIngestBulkRouteImport } from './routes/api/ingest.bulk'
+import { Route as ApiGdexReleaseRouteImport } from './routes/api/gdex.release'
+import { Route as ApiFlasherStationRouteImport } from './routes/api/flasher.station'
+import { Route as ApiFederationHubRouteImport } from './routes/api/federation.hub'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as GdexReleasesPeriodFileRouteImport } from './routes/gdex.releases.$period.$file'
+import { Route as ApiV1DataFileRouteImport } from './routes/api.v1.data.$file'
+import { Route as ApiStationsSlugCsvRouteImport } from './routes/api/stations.$slug.csv'
+import { Route as ApiFederationJobsNextRouteImport } from './routes/api/federation.jobs.next'
+import { Route as ApiFederationJobsIdRouteImport } from './routes/api/federation.jobs.$id'
 import { Route as ApiFederationStationsSlugSeriesRouteImport } from './routes/api/federation.stations.$slug.series'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AccountRoute = AccountRouteImport.update({
-  id: '/account',
-  path: '/account',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AnalysisRoute = AnalysisRouteImport.update({
-  id: '/analysis',
-  path: '/analysis',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ChatEmbedRoute = ChatEmbedRouteImport.update({
-  id: '/chat-embed',
-  path: '/chat-embed',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ChordsRoute = ChordsRouteImport.update({
-  id: '/chords',
-  path: '/chords',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CommunityRoute = CommunityRouteImport.update({
-  id: '/community',
-  path: '/community',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ContactRoute = ContactRouteImport.update({
-  id: '/contact',
-  path: '/contact',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DeployRoute = DeployRouteImport.update({
-  id: '/deploy',
-  path: '/deploy',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FederationRoute = FederationRouteImport.update({
-  id: '/federation',
-  path: '/federation',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FlashRoute = FlashRouteImport.update({
-  id: '/flash',
-  path: '/flash',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ForecastRoute = ForecastRouteImport.update({
-  id: '/forecast',
-  path: '/forecast',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
-  id: '/forgot-password',
-  path: '/forgot-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InstrumentsDotjsonRoute = InstrumentsDotjsonRouteImport.update({
-  id: '/instruments.json',
-  path: '/instruments.json',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LibraryRoute = LibraryRouteImport.update({
-  id: '/library',
-  path: '/library',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MapRoute = MapRouteImport.update({
-  id: '/map',
-  path: '/map',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NewsRoute = NewsRouteImport.update({
-  id: '/news',
-  path: '/news',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PlanRoute = PlanRouteImport.update({
-  id: '/plan',
-  path: '/plan',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RaspberryPiRoute = RaspberryPiRouteImport.update({
-  id: '/raspberry-pi',
-  path: '/raspberry-pi',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SitesDotjsonRoute = SitesDotjsonRouteImport.update({
-  id: '/sites.json',
-  path: '/sites.json',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TrackRoute = TrackRouteImport.update({
-  id: '/track',
-  path: '/track',
+const WizardRoute = WizardRouteImport.update({
+  id: '/wizard',
+  path: '/wizard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VarsDotjsonRoute = VarsDotjsonRouteImport.update({
@@ -183,74 +74,124 @@ const VarsDotjsonRoute = VarsDotjsonRouteImport.update({
   path: '/vars.json',
   getParentRoute: () => rootRouteImport,
 } as any)
-const WizardRoute = WizardRouteImport.update({
-  id: '/wizard',
-  path: '/wizard',
+const TrackRoute = TrackRouteImport.update({
+  id: '/track',
+  path: '/track',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminLoginRoute = AdminLoginRouteImport.update({
-  id: '/admin_/login',
-  path: '/admin/login',
+const SitesDotjsonRoute = SitesDotjsonRouteImport.update({
+  id: '/sites.json',
+  path: '/sites.json',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiHealthRoute = ApiHealthRouteImport.update({
-  id: '/api/health',
-  path: '/api/health',
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiIngestRoute = ApiIngestRouteImport.update({
-  id: '/api/ingest',
-  path: '/api/ingest',
+const RaspberryPiRoute = RaspberryPiRouteImport.update({
+  id: '/raspberry-pi',
+  path: '/raspberry-pi',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GdexIndexRoute = GdexIndexRouteImport.update({
-  id: '/gdex/',
-  path: '/gdex/',
+const PlanRoute = PlanRouteImport.update({
+  id: '/plan',
+  path: '/plan',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GdexDatasetDotjsonRoute = GdexDatasetDotjsonRouteImport.update({
-  id: '/gdex/dataset.json',
-  path: '/gdex/dataset.json',
+const NewsRoute = NewsRouteImport.update({
+  id: '/news',
+  path: '/news',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GdexManifestDotjsonRoute = GdexManifestDotjsonRouteImport.update({
-  id: '/gdex/manifest.json',
-  path: '/gdex/manifest.json',
+const MrtCalibrationRoute = MrtCalibrationRouteImport.update({
+  id: '/mrt-calibration',
+  path: '/mrt-calibration',
   getParentRoute: () => rootRouteImport,
 } as any)
-const HubSplatRoute = HubSplatRouteImport.update({
-  id: '/hub/$',
-  path: '/hub/$',
+const MapRoute = MapRouteImport.update({
+  id: '/map',
+  path: '/map',
   getParentRoute: () => rootRouteImport,
 } as any)
-const InstrumentsFileRoute = InstrumentsFileRouteImport.update({
-  id: '/instruments/$file',
-  path: '/instruments/$file',
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const JoinTokenRoute = JoinTokenRouteImport.update({
-  id: '/join/$token',
-  path: '/join/$token',
+const LibraryRoute = LibraryRouteImport.update({
+  id: '/library',
+  path: '/library',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MeasurementsUrl_createRoute = MeasurementsUrl_createRouteImport.update({
-  id: '/measurements/url_create',
-  path: '/measurements/url_create',
+const InstrumentsDotjsonRoute = InstrumentsDotjsonRouteImport.update({
+  id: '/instruments.json',
+  path: '/instruments.json',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PIdRoute = PIdRouteImport.update({
-  id: '/p/$id',
-  path: '/p/$id',
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StationsIndexRoute = StationsIndexRouteImport.update({
-  id: '/stations/',
-  path: '/stations/',
+const ForecastRoute = ForecastRouteImport.update({
+  id: '/forecast',
+  path: '/forecast',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StationsSlugRoute = StationsSlugRouteImport.update({
-  id: '/stations/$slug',
-  path: '/stations/$slug',
+const FlashRoute = FlashRouteImport.update({
+  id: '/flash',
+  path: '/flash',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FederationRoute = FederationRouteImport.update({
+  id: '/federation',
+  path: '/federation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeployRoute = DeployRouteImport.update({
+  id: '/deploy',
+  path: '/deploy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CommunityRoute = CommunityRouteImport.update({
+  id: '/community',
+  path: '/community',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChordsRoute = ChordsRouteImport.update({
+  id: '/chords',
+  path: '/chords',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChatEmbedRoute = ChatEmbedRouteImport.update({
+  id: '/chat-embed',
+  path: '/chat-embed',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnalysisRoute = AnalysisRouteImport.update({
+  id: '/analysis',
+  path: '/analysis',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TeamsIndexRoute = TeamsIndexRouteImport.update({
@@ -258,19 +199,94 @@ const TeamsIndexRoute = TeamsIndexRouteImport.update({
   path: '/teams/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StationsIndexRoute = StationsIndexRouteImport.update({
+  id: '/stations/',
+  path: '/stations/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GdexIndexRoute = GdexIndexRouteImport.update({
+  id: '/gdex/',
+  path: '/gdex/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TeamsIdRoute = TeamsIdRouteImport.update({
   id: '/teams/$id',
   path: '/teams/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
-  id: '/api/auth/$',
-  path: '/api/auth/$',
+const StationsSlugRoute = StationsSlugRouteImport.update({
+  id: '/stations/$slug',
+  path: '/stations/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiFederationHubRoute = ApiFederationHubRouteImport.update({
-  id: '/api/federation/hub',
-  path: '/api/federation/hub',
+const PIdRoute = PIdRouteImport.update({
+  id: '/p/$id',
+  path: '/p/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeasurementsUrl_createRoute = MeasurementsUrl_createRouteImport.update({
+  id: '/measurements/url_create',
+  path: '/measurements/url_create',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinTokenRoute = JoinTokenRouteImport.update({
+  id: '/join/$token',
+  path: '/join/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InstrumentsFileRoute = InstrumentsFileRouteImport.update({
+  id: '/instruments/$file',
+  path: '/instruments/$file',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HubSplatRoute = HubSplatRouteImport.update({
+  id: '/hub/$',
+  path: '/hub/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GdexManifestDotjsonRoute = GdexManifestDotjsonRouteImport.update({
+  id: '/gdex/manifest.json',
+  path: '/gdex/manifest.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GdexDatasetDotjsonRoute = GdexDatasetDotjsonRouteImport.update({
+  id: '/gdex/dataset.json',
+  path: '/gdex/dataset.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiIngestRoute = ApiIngestRouteImport.update({
+  id: '/api/ingest',
+  path: '/api/ingest',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminLoginRoute = AdminLoginRouteImport.update({
+  id: '/admin_/login',
+  path: '/admin/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LinkedHubSlugRoute = LinkedHubSlugRouteImport.update({
+  id: '/linked/$hub/$slug',
+  path: '/linked/$hub/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiIngestGatewayRoute = ApiIngestGatewayRouteImport.update({
+  id: '/gateway',
+  path: '/gateway',
+  getParentRoute: () => ApiIngestRoute,
+} as any)
+const ApiIngestBulkRoute = ApiIngestBulkRouteImport.update({
+  id: '/bulk',
+  path: '/bulk',
+  getParentRoute: () => ApiIngestRoute,
+} as any)
+const ApiGdexReleaseRoute = ApiGdexReleaseRouteImport.update({
+  id: '/api/gdex/release',
+  path: '/api/gdex/release',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiFlasherStationRoute = ApiFlasherStationRouteImport.update({
@@ -278,39 +294,19 @@ const ApiFlasherStationRoute = ApiFlasherStationRouteImport.update({
   path: '/api/flasher/station',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiGdexReleaseRoute = ApiGdexReleaseRouteImport.update({
-  id: '/api/gdex/release',
-  path: '/api/gdex/release',
+const ApiFederationHubRoute = ApiFederationHubRouteImport.update({
+  id: '/api/federation/hub',
+  path: '/api/federation/hub',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiIngestBulkRoute = ApiIngestBulkRouteImport.update({
-  id: '/bulk',
-  path: '/bulk',
-  getParentRoute: () => ApiIngestRoute,
-} as any)
-const ApiIngestGatewayRoute = ApiIngestGatewayRouteImport.update({
-  id: '/gateway',
-  path: '/gateway',
-  getParentRoute: () => ApiIngestRoute,
-} as any)
-const LinkedHubSlugRoute = LinkedHubSlugRouteImport.update({
-  id: '/linked/$hub/$slug',
-  path: '/linked/$hub/$slug',
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiFederationJobsIdRoute = ApiFederationJobsIdRouteImport.update({
-  id: '/api/federation/jobs/$id',
-  path: '/api/federation/jobs/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiFederationJobsNextRoute = ApiFederationJobsNextRouteImport.update({
-  id: '/api/federation/jobs/next',
-  path: '/api/federation/jobs/next',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiStationsSlugCsvRoute = ApiStationsSlugCsvRouteImport.update({
-  id: '/api/stations/$slug/csv',
-  path: '/api/stations/$slug/csv',
+const GdexReleasesPeriodFileRoute = GdexReleasesPeriodFileRouteImport.update({
+  id: '/gdex/releases/$period/$file',
+  path: '/gdex/releases/$period/$file',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV1DataFileRoute = ApiV1DataFileRouteImport.update({
@@ -318,9 +314,19 @@ const ApiV1DataFileRoute = ApiV1DataFileRouteImport.update({
   path: '/api/v1/data/$file',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GdexReleasesPeriodFileRoute = GdexReleasesPeriodFileRouteImport.update({
-  id: '/gdex/releases/$period/$file',
-  path: '/gdex/releases/$period/$file',
+const ApiStationsSlugCsvRoute = ApiStationsSlugCsvRouteImport.update({
+  id: '/api/stations/$slug/csv',
+  path: '/api/stations/$slug/csv',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFederationJobsNextRoute = ApiFederationJobsNextRouteImport.update({
+  id: '/api/federation/jobs/next',
+  path: '/api/federation/jobs/next',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFederationJobsIdRoute = ApiFederationJobsIdRouteImport.update({
+  id: '/api/federation/jobs/$id',
+  path: '/api/federation/jobs/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiFederationStationsSlugSeriesRoute =
@@ -348,6 +354,7 @@ export interface FileRoutesByFullPath {
   '/library': typeof LibraryRoute
   '/login': typeof LoginRoute
   '/map': typeof MapRoute
+  '/mrt-calibration': typeof MrtCalibrationRoute
   '/news': typeof NewsRoute
   '/plan': typeof PlanRoute
   '/raspberry-pi': typeof RaspberryPiRoute
@@ -403,6 +410,7 @@ export interface FileRoutesByTo {
   '/library': typeof LibraryRoute
   '/login': typeof LoginRoute
   '/map': typeof MapRoute
+  '/mrt-calibration': typeof MrtCalibrationRoute
   '/news': typeof NewsRoute
   '/plan': typeof PlanRoute
   '/raspberry-pi': typeof RaspberryPiRoute
@@ -459,6 +467,7 @@ export interface FileRoutesById {
   '/library': typeof LibraryRoute
   '/login': typeof LoginRoute
   '/map': typeof MapRoute
+  '/mrt-calibration': typeof MrtCalibrationRoute
   '/news': typeof NewsRoute
   '/plan': typeof PlanRoute
   '/raspberry-pi': typeof RaspberryPiRoute
@@ -516,6 +525,7 @@ export interface FileRouteTypes {
     | '/library'
     | '/login'
     | '/map'
+    | '/mrt-calibration'
     | '/news'
     | '/plan'
     | '/raspberry-pi'
@@ -571,6 +581,7 @@ export interface FileRouteTypes {
     | '/library'
     | '/login'
     | '/map'
+    | '/mrt-calibration'
     | '/news'
     | '/plan'
     | '/raspberry-pi'
@@ -626,6 +637,7 @@ export interface FileRouteTypes {
     | '/library'
     | '/login'
     | '/map'
+    | '/mrt-calibration'
     | '/news'
     | '/plan'
     | '/raspberry-pi'
@@ -682,6 +694,7 @@ export interface RootRouteChildren {
   LibraryRoute: typeof LibraryRoute
   LoginRoute: typeof LoginRoute
   MapRoute: typeof MapRoute
+  MrtCalibrationRoute: typeof MrtCalibrationRoute
   NewsRoute: typeof NewsRoute
   PlanRoute: typeof PlanRoute
   RaspberryPiRoute: typeof RaspberryPiRoute
@@ -720,165 +733,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/account': {
-      id: '/account'
-      path: '/account'
-      fullPath: '/account'
-      preLoaderRoute: typeof AccountRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/analysis': {
-      id: '/analysis'
-      path: '/analysis'
-      fullPath: '/analysis'
-      preLoaderRoute: typeof AnalysisRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/chat-embed': {
-      id: '/chat-embed'
-      path: '/chat-embed'
-      fullPath: '/chat-embed'
-      preLoaderRoute: typeof ChatEmbedRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/chords': {
-      id: '/chords'
-      path: '/chords'
-      fullPath: '/chords'
-      preLoaderRoute: typeof ChordsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/community': {
-      id: '/community'
-      path: '/community'
-      fullPath: '/community'
-      preLoaderRoute: typeof CommunityRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/contact': {
-      id: '/contact'
-      path: '/contact'
-      fullPath: '/contact'
-      preLoaderRoute: typeof ContactRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/deploy': {
-      id: '/deploy'
-      path: '/deploy'
-      fullPath: '/deploy'
-      preLoaderRoute: typeof DeployRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/federation': {
-      id: '/federation'
-      path: '/federation'
-      fullPath: '/federation'
-      preLoaderRoute: typeof FederationRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/flash': {
-      id: '/flash'
-      path: '/flash'
-      fullPath: '/flash'
-      preLoaderRoute: typeof FlashRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/forecast': {
-      id: '/forecast'
-      path: '/forecast'
-      fullPath: '/forecast'
-      preLoaderRoute: typeof ForecastRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/forgot-password': {
-      id: '/forgot-password'
-      path: '/forgot-password'
-      fullPath: '/forgot-password'
-      preLoaderRoute: typeof ForgotPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/instruments.json': {
-      id: '/instruments.json'
-      path: '/instruments.json'
-      fullPath: '/instruments.json'
-      preLoaderRoute: typeof InstrumentsDotjsonRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/library': {
-      id: '/library'
-      path: '/library'
-      fullPath: '/library'
-      preLoaderRoute: typeof LibraryRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/map': {
-      id: '/map'
-      path: '/map'
-      fullPath: '/map'
-      preLoaderRoute: typeof MapRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/news': {
-      id: '/news'
-      path: '/news'
-      fullPath: '/news'
-      preLoaderRoute: typeof NewsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/plan': {
-      id: '/plan'
-      path: '/plan'
-      fullPath: '/plan'
-      preLoaderRoute: typeof PlanRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/raspberry-pi': {
-      id: '/raspberry-pi'
-      path: '/raspberry-pi'
-      fullPath: '/raspberry-pi'
-      preLoaderRoute: typeof RaspberryPiRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sites.json': {
-      id: '/sites.json'
-      path: '/sites.json'
-      fullPath: '/sites.json'
-      preLoaderRoute: typeof SitesDotjsonRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/track': {
-      id: '/track'
-      path: '/track'
-      fullPath: '/track'
-      preLoaderRoute: typeof TrackRouteImport
+    '/wizard': {
+      id: '/wizard'
+      path: '/wizard'
+      fullPath: '/wizard'
+      preLoaderRoute: typeof WizardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/vars.json': {
@@ -888,102 +747,172 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VarsDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/wizard': {
-      id: '/wizard'
-      path: '/wizard'
-      fullPath: '/wizard'
-      preLoaderRoute: typeof WizardRouteImport
+    '/track': {
+      id: '/track'
+      path: '/track'
+      fullPath: '/track'
+      preLoaderRoute: typeof TrackRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin_/login': {
-      id: '/admin_/login'
-      path: '/admin/login'
-      fullPath: '/admin/login'
-      preLoaderRoute: typeof AdminLoginRouteImport
+    '/sites.json': {
+      id: '/sites.json'
+      path: '/sites.json'
+      fullPath: '/sites.json'
+      preLoaderRoute: typeof SitesDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/health': {
-      id: '/api/health'
-      path: '/api/health'
-      fullPath: '/api/health'
-      preLoaderRoute: typeof ApiHealthRouteImport
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/ingest': {
-      id: '/api/ingest'
-      path: '/api/ingest'
-      fullPath: '/api/ingest'
-      preLoaderRoute: typeof ApiIngestRouteImport
+    '/raspberry-pi': {
+      id: '/raspberry-pi'
+      path: '/raspberry-pi'
+      fullPath: '/raspberry-pi'
+      preLoaderRoute: typeof RaspberryPiRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/gdex/': {
-      id: '/gdex/'
-      path: '/gdex'
-      fullPath: '/gdex/'
-      preLoaderRoute: typeof GdexIndexRouteImport
+    '/plan': {
+      id: '/plan'
+      path: '/plan'
+      fullPath: '/plan'
+      preLoaderRoute: typeof PlanRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/gdex/dataset.json': {
-      id: '/gdex/dataset.json'
-      path: '/gdex/dataset.json'
-      fullPath: '/gdex/dataset.json'
-      preLoaderRoute: typeof GdexDatasetDotjsonRouteImport
+    '/news': {
+      id: '/news'
+      path: '/news'
+      fullPath: '/news'
+      preLoaderRoute: typeof NewsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/gdex/manifest.json': {
-      id: '/gdex/manifest.json'
-      path: '/gdex/manifest.json'
-      fullPath: '/gdex/manifest.json'
-      preLoaderRoute: typeof GdexManifestDotjsonRouteImport
+    '/mrt-calibration': {
+      id: '/mrt-calibration'
+      path: '/mrt-calibration'
+      fullPath: '/mrt-calibration'
+      preLoaderRoute: typeof MrtCalibrationRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/hub/$': {
-      id: '/hub/$'
-      path: '/hub/$'
-      fullPath: '/hub/$'
-      preLoaderRoute: typeof HubSplatRouteImport
+    '/map': {
+      id: '/map'
+      path: '/map'
+      fullPath: '/map'
+      preLoaderRoute: typeof MapRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/instruments/$file': {
-      id: '/instruments/$file'
-      path: '/instruments/$file'
-      fullPath: '/instruments/$file'
-      preLoaderRoute: typeof InstrumentsFileRouteImport
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/join/$token': {
-      id: '/join/$token'
-      path: '/join/$token'
-      fullPath: '/join/$token'
-      preLoaderRoute: typeof JoinTokenRouteImport
+    '/library': {
+      id: '/library'
+      path: '/library'
+      fullPath: '/library'
+      preLoaderRoute: typeof LibraryRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/measurements/url_create': {
-      id: '/measurements/url_create'
-      path: '/measurements/url_create'
-      fullPath: '/measurements/url_create'
-      preLoaderRoute: typeof MeasurementsUrl_createRouteImport
+    '/instruments.json': {
+      id: '/instruments.json'
+      path: '/instruments.json'
+      fullPath: '/instruments.json'
+      preLoaderRoute: typeof InstrumentsDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/p/$id': {
-      id: '/p/$id'
-      path: '/p/$id'
-      fullPath: '/p/$id'
-      preLoaderRoute: typeof PIdRouteImport
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/stations/': {
-      id: '/stations/'
-      path: '/stations'
-      fullPath: '/stations/'
-      preLoaderRoute: typeof StationsIndexRouteImport
+    '/forecast': {
+      id: '/forecast'
+      path: '/forecast'
+      fullPath: '/forecast'
+      preLoaderRoute: typeof ForecastRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/stations/$slug': {
-      id: '/stations/$slug'
-      path: '/stations/$slug'
-      fullPath: '/stations/$slug'
-      preLoaderRoute: typeof StationsSlugRouteImport
+    '/flash': {
+      id: '/flash'
+      path: '/flash'
+      fullPath: '/flash'
+      preLoaderRoute: typeof FlashRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/federation': {
+      id: '/federation'
+      path: '/federation'
+      fullPath: '/federation'
+      preLoaderRoute: typeof FederationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/deploy': {
+      id: '/deploy'
+      path: '/deploy'
+      fullPath: '/deploy'
+      preLoaderRoute: typeof DeployRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/community': {
+      id: '/community'
+      path: '/community'
+      fullPath: '/community'
+      preLoaderRoute: typeof CommunityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chords': {
+      id: '/chords'
+      path: '/chords'
+      fullPath: '/chords'
+      preLoaderRoute: typeof ChordsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chat-embed': {
+      id: '/chat-embed'
+      path: '/chat-embed'
+      fullPath: '/chat-embed'
+      preLoaderRoute: typeof ChatEmbedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/analysis': {
+      id: '/analysis'
+      path: '/analysis'
+      fullPath: '/analysis'
+      preLoaderRoute: typeof AnalysisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/teams/': {
@@ -993,6 +922,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeamsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/stations/': {
+      id: '/stations/'
+      path: '/stations'
+      fullPath: '/stations/'
+      preLoaderRoute: typeof StationsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gdex/': {
+      id: '/gdex/'
+      path: '/gdex'
+      fullPath: '/gdex/'
+      preLoaderRoute: typeof GdexIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/teams/$id': {
       id: '/teams/$id'
       path: '/teams/$id'
@@ -1000,18 +943,109 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeamsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/auth/$': {
-      id: '/api/auth/$'
-      path: '/api/auth/$'
-      fullPath: '/api/auth/$'
-      preLoaderRoute: typeof ApiAuthSplatRouteImport
+    '/stations/$slug': {
+      id: '/stations/$slug'
+      path: '/stations/$slug'
+      fullPath: '/stations/$slug'
+      preLoaderRoute: typeof StationsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/federation/hub': {
-      id: '/api/federation/hub'
-      path: '/api/federation/hub'
-      fullPath: '/api/federation/hub'
-      preLoaderRoute: typeof ApiFederationHubRouteImport
+    '/p/$id': {
+      id: '/p/$id'
+      path: '/p/$id'
+      fullPath: '/p/$id'
+      preLoaderRoute: typeof PIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/measurements/url_create': {
+      id: '/measurements/url_create'
+      path: '/measurements/url_create'
+      fullPath: '/measurements/url_create'
+      preLoaderRoute: typeof MeasurementsUrl_createRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join/$token': {
+      id: '/join/$token'
+      path: '/join/$token'
+      fullPath: '/join/$token'
+      preLoaderRoute: typeof JoinTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/instruments/$file': {
+      id: '/instruments/$file'
+      path: '/instruments/$file'
+      fullPath: '/instruments/$file'
+      preLoaderRoute: typeof InstrumentsFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hub/$': {
+      id: '/hub/$'
+      path: '/hub/$'
+      fullPath: '/hub/$'
+      preLoaderRoute: typeof HubSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gdex/manifest.json': {
+      id: '/gdex/manifest.json'
+      path: '/gdex/manifest.json'
+      fullPath: '/gdex/manifest.json'
+      preLoaderRoute: typeof GdexManifestDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gdex/dataset.json': {
+      id: '/gdex/dataset.json'
+      path: '/gdex/dataset.json'
+      fullPath: '/gdex/dataset.json'
+      preLoaderRoute: typeof GdexDatasetDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ingest': {
+      id: '/api/ingest'
+      path: '/api/ingest'
+      fullPath: '/api/ingest'
+      preLoaderRoute: typeof ApiIngestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/login': {
+      id: '/admin_/login'
+      path: '/admin/login'
+      fullPath: '/admin/login'
+      preLoaderRoute: typeof AdminLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/linked/$hub/$slug': {
+      id: '/linked/$hub/$slug'
+      path: '/linked/$hub/$slug'
+      fullPath: '/linked/$hub/$slug'
+      preLoaderRoute: typeof LinkedHubSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ingest/gateway': {
+      id: '/api/ingest/gateway'
+      path: '/gateway'
+      fullPath: '/api/ingest/gateway'
+      preLoaderRoute: typeof ApiIngestGatewayRouteImport
+      parentRoute: typeof ApiIngestRoute
+    }
+    '/api/ingest/bulk': {
+      id: '/api/ingest/bulk'
+      path: '/bulk'
+      fullPath: '/api/ingest/bulk'
+      preLoaderRoute: typeof ApiIngestBulkRouteImport
+      parentRoute: typeof ApiIngestRoute
+    }
+    '/api/gdex/release': {
+      id: '/api/gdex/release'
+      path: '/api/gdex/release'
+      fullPath: '/api/gdex/release'
+      preLoaderRoute: typeof ApiGdexReleaseRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/flasher/station': {
@@ -1021,53 +1055,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiFlasherStationRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/gdex/release': {
-      id: '/api/gdex/release'
-      path: '/api/gdex/release'
-      fullPath: '/api/gdex/release'
-      preLoaderRoute: typeof ApiGdexReleaseRouteImport
+    '/api/federation/hub': {
+      id: '/api/federation/hub'
+      path: '/api/federation/hub'
+      fullPath: '/api/federation/hub'
+      preLoaderRoute: typeof ApiFederationHubRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/ingest/bulk': {
-      id: '/api/ingest/bulk'
-      path: '/bulk'
-      fullPath: '/api/ingest/bulk'
-      preLoaderRoute: typeof ApiIngestBulkRouteImport
-      parentRoute: typeof ApiIngestRoute
-    }
-    '/api/ingest/gateway': {
-      id: '/api/ingest/gateway'
-      path: '/gateway'
-      fullPath: '/api/ingest/gateway'
-      preLoaderRoute: typeof ApiIngestGatewayRouteImport
-      parentRoute: typeof ApiIngestRoute
-    }
-    '/linked/$hub/$slug': {
-      id: '/linked/$hub/$slug'
-      path: '/linked/$hub/$slug'
-      fullPath: '/linked/$hub/$slug'
-      preLoaderRoute: typeof LinkedHubSlugRouteImport
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/federation/jobs/$id': {
-      id: '/api/federation/jobs/$id'
-      path: '/api/federation/jobs/$id'
-      fullPath: '/api/federation/jobs/$id'
-      preLoaderRoute: typeof ApiFederationJobsIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/federation/jobs/next': {
-      id: '/api/federation/jobs/next'
-      path: '/api/federation/jobs/next'
-      fullPath: '/api/federation/jobs/next'
-      preLoaderRoute: typeof ApiFederationJobsNextRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/stations/$slug/csv': {
-      id: '/api/stations/$slug/csv'
-      path: '/api/stations/$slug/csv'
-      fullPath: '/api/stations/$slug/csv'
-      preLoaderRoute: typeof ApiStationsSlugCsvRouteImport
+    '/gdex/releases/$period/$file': {
+      id: '/gdex/releases/$period/$file'
+      path: '/gdex/releases/$period/$file'
+      fullPath: '/gdex/releases/$period/$file'
+      preLoaderRoute: typeof GdexReleasesPeriodFileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/data/$file': {
@@ -1077,11 +1083,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1DataFileRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/gdex/releases/$period/$file': {
-      id: '/gdex/releases/$period/$file'
-      path: '/gdex/releases/$period/$file'
-      fullPath: '/gdex/releases/$period/$file'
-      preLoaderRoute: typeof GdexReleasesPeriodFileRouteImport
+    '/api/stations/$slug/csv': {
+      id: '/api/stations/$slug/csv'
+      path: '/api/stations/$slug/csv'
+      fullPath: '/api/stations/$slug/csv'
+      preLoaderRoute: typeof ApiStationsSlugCsvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/federation/jobs/next': {
+      id: '/api/federation/jobs/next'
+      path: '/api/federation/jobs/next'
+      fullPath: '/api/federation/jobs/next'
+      preLoaderRoute: typeof ApiFederationJobsNextRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/federation/jobs/$id': {
+      id: '/api/federation/jobs/$id'
+      path: '/api/federation/jobs/$id'
+      fullPath: '/api/federation/jobs/$id'
+      preLoaderRoute: typeof ApiFederationJobsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/federation/stations/$slug/series': {
@@ -1126,6 +1146,7 @@ const rootRouteChildren: RootRouteChildren = {
   LibraryRoute: LibraryRoute,
   LoginRoute: LoginRoute,
   MapRoute: MapRoute,
+  MrtCalibrationRoute: MrtCalibrationRoute,
   NewsRoute: NewsRoute,
   PlanRoute: PlanRoute,
   RaspberryPiRoute: RaspberryPiRoute,
@@ -1164,12 +1185,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}

@@ -41,7 +41,8 @@ function airQuality(pm25: number): string {
   return "very unhealthy";
 }
 
-export function summarize(values: Values, now = Date.now()): string[] {
+/** `mrtAvg` is the station's averaged and calibrated MRT, used instead of the raw reading when there is one. */
+export function summarize(values: Values, now = Date.now(), mrtAvg: number | null = null): string[] {
   const out: string[] = [];
   const temp = pick(values, now, "temp_c", "temperature", "tmp");
   const hum = pick(values, now, "humidity_pct", "relative_humidity", "rh");
@@ -49,7 +50,7 @@ export function summarize(values: Values, now = Date.now()): string[] {
   const rain = pick(values, now, "rain_mm", "rainfall_total", "rain_intensity");
   const pm25 = pick(values, now, "pm25_ugm3", "pm25_standard");
   const co2 = pick(values, now, "co2_ppm", "co2_concentration");
-  const mrt = pick(values, now, "mrt_c", "mrt", "gbt_ws_mrt");
+  const mrt = mrtAvg ?? pick(values, now, "mrt_c", "mrt", "gbt_ws_mrt");
 
   if (temp !== null) {
     out.push(`It is ${feels(temp)} at ${r(temp, 1)} °C${hum !== null ? ` with ${r(hum)}% humidity` : ""}.`);
