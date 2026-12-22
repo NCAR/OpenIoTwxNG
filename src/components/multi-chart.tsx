@@ -89,12 +89,13 @@ export function MultiChart({
   const [hover, setHover] = useState<{ x: number; px: number; py: number } | null>(null);
   const [over, setOver] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const outer = useRef<HTMLDivElement>(null);
+  const [outer, setOuter] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(760);
   // The chart is as wide as the card it sits in. The card is measured, not the chart's own box: the box takes the width of the chart
   // inside it, so a width measured once would stay for good after the window got wider.
   useEffect(() => {
-    const el = outer.current;
+    // The card is only in the page once there are readings, so measure when it appears, not once at the start.
+    const el = outer;
     if (!el) return;
     const measure = () => {
       const cs = getComputedStyle(el);
@@ -109,7 +110,7 @@ export function MultiChart({
       window.removeEventListener("resize", measure);
       ro?.disconnect();
     };
-  }, []);
+  }, [outer]);
 
   const rows = useMemo(() => {
     const out: Record<string, Row[]> = {};
@@ -300,7 +301,7 @@ export function MultiChart({
 
   return (
     <div
-      ref={outer}
+      ref={setOuter}
       className={cn("rounded-2xl border bg-card p-3 transition-colors", over ? "border-kelp ring-2 ring-kelp/30" : "border-line")}
       onDragOver={(e) => {
         if (onDropMetric && e.dataTransfer.types.includes("text/x-metric")) { e.preventDefault(); setOver(true); }

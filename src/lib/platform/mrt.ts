@@ -9,6 +9,14 @@
  * to { factor, offset } (calibrated = factor × average + offset); the board then labels the tile "Avg MRT cal" by itself.
  */
 export const MRT_WINDOW_MIN = 60;
+/** The globe is averaged over this many minutes (centred): shorter than the wind, because a real fall in the globe means shade. */
+export const MRT_GLOBE_WINDOW_MIN = 20;
+/** The globe lags the radiation it sits in by about this many minutes (an estimate, not measured): its momentum is added at this scale. */
+export const MRT_GLOBE_LEAD_MIN = 4;
+/** Half the number of minutes the globe's rate of change is fitted over. */
+export const MRT_SLOPE_HALF_MIN = 12;
+/** When the globe is this many degrees warmer than the air, it counts as fully heated by the sun whatever the sun's height. */
+export const MRT_GLOBE_WARM_K = 4;
 export const MRT_CALIBRATION: { factor: number; offset: number } | null = null;
 /** Fewer readings than this in the window is too little to average. */
 export const MRT_MIN_READINGS = 3;
@@ -216,45 +224,94 @@ export type FineMrtPoint = { t: number; mrt: number | null; air: number | null; 
 export type AveragedMrtPoint = { t: string; /** after the filter and the 15-minute mean, before the time-of-day correction */ raw: number; avg: number; min: number; max: number; n: number };
 
 /**
- * The averaged MRT: per-minute globe, air and wind in, a smooth line out. At each minute the three readings are averaged over
- * MRT_WINDOW_MIN minutes centred on it (only up to the newest reading at the live end), the formula is applied once to those
- * averages, and the time-of-day correction is applied. A line like that has no spikes from gusts and does not lag the globe;
- * it matches what the hourly view of the same data shows. Stations without the three inputs average their own MRT instead.
- * `place` is the station's latitude and longitude; without it the time-of-day correction is skipped.
+ * The averaged MRT: per-minute globe, air and wind in, a smooth line out.
+ *
+ * - Wind and air are averaged over MRT_WINDOW_MIN minutes centred on each point (only up to the newest reading at the live end):
+ *   the wind changes second to second while the globe cannot follow, so only its average means anything.
+ * - The globe is followed closely instead: averaged over MRT_GLOBE_WINDOW_MIN minutes, and over 11 minutes when that is cooler, so
+ *   a fall (shade) is followed sooner than a rise.
+ * - In daylight the globe's momentum is added: it lags the radiation it is in by about MRT_GLOBE_LEAD_MIN minutes, so the
+ *   temperature it is heading for is the globe now plus that many minutes of its rate of change. While it heats the MRT is
+ *   above the globe by that much more; when it cools in shade the MRT falls with it.
+ * - The formula is applied once, then the time-of-day correction. Its weight is the sun's height, or, if the globe is clearly
+ *   warmer than the air (it is being heated, as at sunrise when the sun is still low), the globe's excess over the air.
+ * Stations without the three inputs average their own MRT instead. `place` is the station's latitude and longitude; without it
+ * the time-of-day correction and the globe's momentum are skipped.
  */
 export function averagedMrtLine(minutes: FineMrtPoint[], place: { lat: number; lon: number } | null, window = MRT_WINDOW_MIN): AveragedMrtPoint[] {
-  const half = (window / 2) * 60_000;
-  const out: AveragedMrtPoint[] = [];
-  let lo = 0;
-  let hi = 0;
-  for (let i = 0; i < minutes.length; i++) {
-    while (minutes[lo].t < minutes[i].t - half) lo++;
-    while (hi + 1 < minutes.length && minutes[hi + 1].t <= minutes[i].t + half) hi++;
-    let sg = 0, ng = 0, sa = 0, na = 0, sw = 0, nw = 0, sm = 0, nm = 0;
-    for (let j = lo; j <= hi; j++) {
-      const p = minutes[j];
-      if (p.globe != null && Number.isFinite(p.globe)) { sg += p.globe; ng += 1; }
-      if (p.air != null && Number.isFinite(p.air)) { sa += p.air; na += 1; }
-      if (p.wind != null && Number.isFinite(p.wind)) { sw += p.wind; nw += 1; }
-      if (p.mrt != null && Number.isFinite(p.mrt)) { sm += p.mrt; nm += 1; }
+  const centred = (t: number, halfMs: number, pick: (p: FineMrtPoint) => number | null | undefined, from: number): { mean: number | null; n: number; next: number } => {
+    let k = from;
+    while (k < minutes.length && minutes[k].t < t - halfMs) k++;
+    let s = 0;
+    let n = 0;
+    for (let j = k; j < minutes.length && minutes[j].t <= t + halfMs; j++) {
+      const v = pick(minutes[j]);
+      if (v != null && Number.isFinite(v)) {
+        s += v;
+        n += 1;
+      }
     }
-    const air = na ? sa / na : null;
-    const globe = ng ? sg / ng : null;
+    return { mean: n ? s / n : null, n, next: k };
+  };
+  // The globe's rate of change (degrees per minute) at each minute: the slope of a straight line through the globe readings around it,
+  // then averaged over 11 minutes. (A difference of two averages is far too noisy: the globe sensor jumps by a degree from minute to minute.)
+  const slope = minutes.map((_, i) => {
+    let n = 0, sx = 0, sy = 0, sxy = 0, sxx = 0;
+    for (let j = Math.max(0, i - MRT_SLOPE_HALF_MIN); j <= Math.min(minutes.length - 1, i + MRT_SLOPE_HALF_MIN); j++) {
+      const y = minutes[j].globe;
+      if (y == null || !Number.isFinite(y)) continue;
+      const x = j - i;
+      n += 1; sx += x; sy += y; sxy += x * y; sxx += x * x;
+    }
+    const d = n * sxx - sx * sx;
+    return n >= 5 && d > 0 ? (n * sxy - sx * sy) / d : 0;
+  });
+  const out: AveragedMrtPoint[] = [];
+  let lw = 0;
+  let lg = 0;
+  let ld = 0;
+  for (let i = 0; i < minutes.length; i++) {
+    const t = minutes[i].t;
+    const g = centred(t, (MRT_GLOBE_WINDOW_MIN / 2) * 60_000, (p) => p.globe, lg);
+    lg = g.next;
+    const gd = centred(t, 5 * 60_000, (p) => p.globe, ld);
+    ld = gd.next;
+    const a = centred(t, (window / 2) * 60_000, (p) => p.air, lw);
+    lw = a.next;
+    const w = centred(t, (window / 2) * 60_000, (p) => p.wind, 0);
+    const m = centred(t, (window / 2) * 60_000, (p) => p.mrt, 0);
+    const globe = g.mean !== null && gd.mean !== null ? Math.min(g.mean, gd.mean) : g.mean;
+    const sun = place ? daylightWeight(new Date(t), place.lat, place.lon) : 0;
+    let lead = 0;
+    if (sun > 0) {
+      let s = 0;
+      let c = 0;
+      for (let j = Math.max(0, i - 5); j <= Math.min(minutes.length - 1, i + 5); j++) {
+        s += slope[j];
+        c += 1;
+      }
+      lead = MRT_GLOBE_LEAD_MIN * Math.max(-1, Math.min(1, s / c));
+    }
+    const globeLed = globe !== null ? globe + lead : null;
     let raw: number | null = null;
     let n = 0;
-    if (ng && na && nw) {
-      raw = mrtFormula(sg / ng, sa / na, sw / nw);
-      n = Math.min(ng, na, nw);
+    if (globeLed !== null && a.mean !== null && w.mean !== null) {
+      raw = mrtFormula(globeLed, a.mean, w.mean);
+      n = Math.min(g.n, a.n, w.n);
     }
-    if (raw === null && nm) {
-      raw = sm / nm;
-      n = nm;
+    if (raw === null && m.mean !== null) {
+      raw = m.mean;
+      n = m.n;
     }
     if (raw === null) continue;
-    let value = place ? correctMrtForTime(raw, air, daylightWeight(new Date(minutes[i].t), place.lat, place.lon)) : raw;
+    let value = raw;
+    if (place) {
+      const heated = sun > 0 && globeLed !== null && a.mean !== null ? Math.max(0, Math.min(1, (globeLed - a.mean) / MRT_GLOBE_WARM_K)) : 0;
+      value = correctMrtForTime(raw, a.mean, Math.max(sun, heated));
+    }
     // never below the globe (its smoothed value plus a margin): the correction must not drag it under
     if (globe !== null) value = Math.max(value, globe + MRT_ABOVE_GLOBE);
-    out.push({ t: new Date(minutes[i].t).toISOString(), raw, avg: value, min: value, max: value, n });
+    out.push({ t: new Date(t).toISOString(), raw, avg: value, min: value, max: value, n });
   }
   return out;
 }

@@ -15,7 +15,7 @@ import { GdexPanel } from "@/components/gdex-panel";
 import { MultiChart, seriesColor } from "@/components/multi-chart";
 import { PlaceForm } from "@/components/location-fields";
 import { SelectBox } from "@/components/select-box";
-import { MRT_AVG_KEY, MRT_DAY_OFFSET, MRT_WINDOW_MIN } from "@/lib/platform/mrt";
+import { MRT_AVG_KEY, MRT_DAY_OFFSET } from "@/lib/platform/mrt";
 
 export const Route = createFileRoute("/stations/$slug")({
   head: () => ({ meta: [{ title: "Station | OpenIoTwx" }] }),
@@ -200,7 +200,7 @@ function StationPage() {
                 onClick={() => toggle(MRT_AVG_KEY)}
                 aria-pressed={chosen.includes(MRT_AVG_KEY)}
                 className={cn("relative cursor-grab rounded-xl border bg-card px-2.5 py-2 text-left active:cursor-grabbing", chosen.includes(MRT_AVG_KEY) ? "border-2 border-kelp" : "border-line")}
-                title={`Average of the last ${MRT_WINDOW_MIN} minutes (${mrt.n} readings).${mrt.calibrated != null ? ` ${Math.round(mrt.avg * 10) / 10} °C before the correction. Corrected for the time of day: ${MRT_DAY_OFFSET} °C lower at solar noon, the air temperature at night.` : ""} Click to add or remove it from the chart, or drag it onto the chart.`}
+                title={`Wind and air averaged over about an hour, the globe followed closely with its rate of change (${mrt.n} readings).${mrt.calibrated != null ? ` ${Math.round(mrt.avg * 10) / 10} °C before the correction. Corrected for the time of day: ${MRT_DAY_OFFSET} °C lower at solar noon, the air temperature at night.` : ""} Click to add or remove it from the chart, or drag it onto the chart.`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <p className="min-w-0 break-words text-[11px] leading-tight text-muted">{mrt.calibrated != null ? "Avg MRT cal" : "Avg MRT"}</p>
@@ -210,7 +210,7 @@ function StationPage() {
                   {Math.round((mrt.calibrated ?? mrt.avg) * 10) / 10}
                   <span className="ml-1 text-xs text-muted">°C</span>
                 </p>
-                <p className="text-[11px] leading-tight text-muted">{MRT_WINDOW_MIN}-min average</p>
+                <p className="text-[11px] leading-tight text-muted">smoothed, follows the globe</p>
               </button>,
             ];
           })}

@@ -48,7 +48,21 @@ const GATEWAY_LABELS: [string, string, string][] = [
   ["rainfall_total", "Rain total", "mm"],
   ["rain_intensity", "Rain intensity", "mm/h"],
   ["gas_resistance", "Gas resistance", "Ω"],
-  ["mrt_avg15", "Avg MRT (1 h)", "°C"],
+  ["altitude", "Altitude (from pressure)", "m"],
+  ["pm10_env", "PM1.0 (outdoor air)", "µg/m³"],
+  ["pm25_env", "PM2.5 (outdoor air)", "µg/m³"],
+  ["pm100_env", "PM10 (outdoor air)", "µg/m³"],
+  ["partcount_03um", "Particles over 0.3 µm", "count"],
+  ["partcount_05um", "Particles over 0.5 µm", "count"],
+  ["partcount_10um", "Particles over 1 µm", "count"],
+  ["partcount_25um", "Particles over 2.5 µm", "count"],
+  ["partcount_50um", "Particles over 5 µm", "count"],
+  ["partcount_100um", "Particles over 10 µm", "count"],
+  ["co2", "CO₂", "ppm"],
+  ["uptime_min", "Station uptime", "min"],
+  ["i2c_recoveries", "Sensor bus recoveries", "count"],
+  ["mrt_avg15", "Avg MRT", "°C"],
+  ["gbt_ws_mrt", "Mean radiant temperature (station)", "°C"],
   ["mrt", "Mean radiant temperature", "°C"],
   ["ws", "Wind speed", "m/s"],
   ["wd", "Wind direction", "°"],
@@ -61,7 +75,23 @@ export function metricInfo(key: string): MetricInfo {
   if (!hit) return { key, label: key, unit: "" };
   // The part before the measurement is the sensor that produced it. Say which one, so two temperature sensors are not both "Air temperature".
   const sensor = key === hit[0] ? "" : key.slice(0, key.length - hit[0].length - 1);
+  if (sensor === "station") return { key, label: hit[1], unit: hit[2] }; // the station's own health figures have no sensor to name
   return { key, label: sensor ? `${hit[1]} (${sensorName(sensor)})` : hit[1], unit: hit[2] };
+}
+
+/** Which sensor group a variable belongs to, for lists that would otherwise be one long column. */
+export function sensorGroup(key: string): { id: string; label: string } {
+  const sensor = key.split("_")[0].toLowerCase();
+  const names: Record<string, string> = {
+    bme680: "BME680: air, pressure, humidity, gas",
+    scd40: "SCD40: CO₂, air, humidity",
+    pmsa003i: "PMSA003I: dust and particles",
+    ws302: "WS302: wind",
+    tmp117: "TMP117: globe temperature",
+    gbt: "Globe board: mean radiant temperature",
+    station: "Station health",
+  };
+  return names[sensor] ? { id: sensor, label: names[sensor] } : { id: "other", label: "Other variables" };
 }
 
 /** "bme680" -> "BME680", "sht45" -> "SHT45", "pa1010d" -> "PA1010D", "plantower" -> "Plantower". */

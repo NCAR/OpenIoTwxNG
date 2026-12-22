@@ -157,3 +157,33 @@ test("the minute table carries air forward for 10 minutes and uses the formula o
   assert.equal(grid[11].air, null); // 11 minutes on: too old
   assert.equal(grid[11].mrt, null);
 });
+
+test("a real fall in the globe in daytime lowers the averaged MRT soon, while wind noise does not", async () => {
+  const { averagedMrtLine, minuteGrid } = await import("./mrt.ts");
+  const t0 = Date.UTC(2026, 11, 21, 18, 0, 0); // late morning in Tempe
+  const n = 180;
+  const ser = (f: (i: number) => number) => Array.from({ length: n }, (_, i) => ({ t: t0 + i * 60_000, v: f(i) }));
+  const shade = minuteGrid({ globe: ser((i) => (i < 100 ? 36 : 29)), air: ser(() => 22), wind: ser(() => 0.4) }, t0, t0 + (n - 1) * 60_000);
+  const sun = minuteGrid({ globe: ser(() => 36), air: ser(() => 22), wind: ser(() => 0.4) }, t0, t0 + (n - 1) * 60_000);
+  const place = { lat: 33.42, lon: -111.93 };
+  const at = (l: ReturnType<typeof averagedMrtLine>, min: number) => l.find((p) => new Date(p.t).getTime() === t0 + min * 60_000)!.avg;
+  const a = averagedMrtLine(shade, place);
+  const b = averagedMrtLine(sun, place);
+  // 8 minutes after the globe fell by 7 degrees the line has already come down by a clear margin; the hour-wide average alone would not have
+  assert.ok(at(b, 108) - at(a, 108) > 6, "the fall shows within minutes");
+  assert.ok(Math.abs(at(a, 60) - at(b, 60)) < 0.5, "and nothing moved before it");
+});
+
+test("while the globe is heating at sunrise the MRT is well above it, and it comes down with the globe in shade", async () => {
+  const { averagedMrtLine, minuteGrid } = await import("./mrt.ts");
+  const t0 = Date.UTC(2026, 11, 21, 14, 0, 0); // 07:00 in Tempe: the sun is just up
+  const n = 240;
+  const ser = (f: (i: number) => number) => Array.from({ length: n }, (_, i) => ({ t: t0 + i * 60_000, v: f(i) }));
+  // the globe heats from 9 to 33 between minute 60 and 120, then stays
+  const globe = (i: number) => (i < 60 ? 9 : i < 120 ? 9 + ((i - 60) * 24) / 60 : 33);
+  const grid = minuteGrid({ globe: ser(globe), air: ser(() => 11), wind: ser(() => 0.4) }, t0, t0 + (n - 1) * 60_000);
+  const line = averagedMrtLine(grid, { lat: 33.42, lon: -111.93 });
+  const at = (min: number) => line.find((p) => new Date(p.t).getTime() === t0 + min * 60_000)!.avg;
+  assert.ok(at(90) - globe(90) > 8, "half way up, the MRT is far above the globe");
+  assert.ok(at(30) - 9 < 4, "before it starts, it is not");
+});

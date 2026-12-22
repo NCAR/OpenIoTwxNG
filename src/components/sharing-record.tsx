@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { btnGhost, btnPrimary } from "@/components/platform-ui";
 import { getSharingRecord, setWithheldVariables } from "@/lib/platform/api";
 import { useAsync } from "@/lib/platform/hooks";
-import { metricInfo } from "@/lib/platform/metrics";
+import { metricInfo, sensorGroup } from "@/lib/platform/metrics";
 
 type RecordData = NonNullable<Awaited<ReturnType<typeof getSharingRecord>>>;
 type Program = "ncar" | "gdex";
@@ -49,6 +49,17 @@ function ProgramCard({ program, stationId, data, onSaved }: { program: Program; 
   const [busy, setBusy] = useState(false);
   useEffect(() => setWithheld(state.withheld), [state.withheld]);
   const dirty = JSON.stringify([...withheld].sort()) !== JSON.stringify([...state.withheld].sort());
+  // The variables, grouped by the sensor that sends them, so a long list is a few short ones.
+  const groups = (() => {
+    const by = new Map<string, { id: string; label: string; keys: string[] }>();
+    for (const v of data.variables) {
+      const g = sensorGroup(v);
+      const e = by.get(g.id) ?? { ...g, keys: [] };
+      e.keys.push(v);
+      by.set(g.id, e);
+    }
+    return [...by.values()].sort((x, y) => (x.id === "station" ? 1 : y.id === "station" ? -1 : x.label.localeCompare(y.label)));
+  })();
 
   async function save() {
     setBusy(true);
@@ -75,25 +86,52 @@ function ProgramCard({ program, stationId, data, onSaved }: { program: Program; 
         </p>
       ) : null}
       {data.variables.length ? (
-        <fieldset className="mt-3 grid gap-1.5">
+        <fieldset className="mt-3 grid gap-2">
           <legend className="text-xs text-muted">{state.on ? "Variables shared (untick to keep one back)" : "Variables that will be shared when you join (untick to keep one back)"}</legend>
-          {data.variables.map((v) => {
-            const locked = fromNcar.includes(v);
-            const shared = !locked && !withheld.includes(v);
+          {groups.map(({ id, label, keys }) => {
+            const open = keys.filter((v) => !fromNcar.includes(v));
+            const shared = open.filter((v) => !withheld.includes(v));
+            const allShared = open.length > 0 && shared.length === open.length;
             return (
-              <label key={v} className={`flex items-center gap-2 text-sm ${locked ? "text-muted" : ""}`}>
-                <input
-                  type="checkbox"
-                  className="size-4"
-                  checked={shared}
-                  disabled={locked || busy}
-                  onChange={(e) => setWithheld((now) => (e.target.checked ? now.filter((x) => x !== v) : [...now, v]))}
-                />
-                <span>
-                  {metricInfo(v).label} <span className="font-mono text-xs text-muted">{v}</span>
-                  {locked ? " · kept back from NCAR, so not in GDEX" : ""}
-                </span>
-              </label>
+              <details key={id} className="rounded-lg border border-line bg-paper px-3 py-2" open={groups.length === 1 || (dirty && keys.some((k) => withheld.includes(k) !== state.withheld.includes(k)))}>
+                <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 text-sm font-medium">
+                  <span>{label}</span>
+                  <span className="text-xs font-normal text-muted">
+                    {shared.length} of {keys.length} shared
+                  </span>
+                </summary>
+                {open.length ? (
+                  <button
+                    type="button"
+                    className="mt-1 text-xs text-kelp underline underline-offset-4"
+                    disabled={busy}
+                    onClick={() => setWithheld((now) => (allShared ? [...new Set([...now, ...open])] : now.filter((x) => !open.includes(x))))}
+                  >
+                    {allShared ? "Keep all of these back" : "Share all of these"}
+                  </button>
+                ) : null}
+                <div className="mt-1 grid gap-1.5">
+                  {keys.map((v) => {
+                    const locked = fromNcar.includes(v);
+                    const on = !locked && !withheld.includes(v);
+                    return (
+                      <label key={v} className={`flex items-center gap-2 text-sm ${locked ? "text-muted" : ""}`} title={v}>
+                        <input
+                          type="checkbox"
+                          className="size-4"
+                          checked={on}
+                          disabled={locked || busy}
+                          onChange={(e) => setWithheld((now) => (e.target.checked ? now.filter((x) => x !== v) : [...now, v]))}
+                        />
+                        <span>
+                          {metricInfo(v).label}
+                          {locked ? " · kept back from NCAR, so not in GDEX" : ""}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </details>
             );
           })}
         </fieldset>
