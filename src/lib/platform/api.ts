@@ -193,8 +193,8 @@ export const stationView = createServerFn({ method: "GET" })
     await Promise.all(wanted.map(async (m) => { multi[m] = await svc.stationSeries(station.id, m, r); }));
     const canEdit = owner;
     // The averaged MRT for the board, only if this reader may see the MRT variable at all.
-    const { MRT_KEYS, MRT_WINDOW_MIN, mrtAverage } = await import("./mrt");
-    const mrtKey = MRT_KEYS.find((k) => k in station.last_values);
+    const { findMrtKey, MRT_WINDOW_MIN, mrtAverage } = await import("./mrt");
+    const mrtKey = findMrtKey(Object.keys(station.last_values));
     let mrt: ReturnType<typeof mrtAverage> = null;
     if (mrtKey) {
       const w = await svc.recentAverage(station.id, mrtKey, MRT_WINDOW_MIN);

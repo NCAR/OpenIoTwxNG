@@ -12,8 +12,13 @@ export const MRT_WINDOW_MIN = 15;
 export const MRT_CALIBRATION: { factor: number; offset: number } | null = null;
 /** Fewer readings than this in the window is too little to average. */
 export const MRT_MIN_READINGS = 3;
-/** The variable names a station may use for MRT (the same ones the plain-language summary reads). */
-export const MRT_KEYS = ["mrt_c", "mrt"] as const;
+/**
+ * Which of a station's variables is its MRT. Exact names win ("mrt_c", "mrt"); otherwise a name that ends in "mrt", such as
+ * "gbt_ws_mrt" (what the RP2040 station's globe board sends) or "mrt_calculated_mrt".
+ */
+export function findMrtKey(keys: string[]): string | undefined {
+  return keys.find((k) => k === "mrt_c") ?? keys.find((k) => k === "mrt") ?? keys.find((k) => /(^|_)mrt(_c)?$/i.test(k));
+}
 
 export type MrtAverage = {
   /** The variable the average was taken from. */

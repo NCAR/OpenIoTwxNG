@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { calibrateMrt, mrtAverage, MRT_MIN_READINGS } from "./mrt.ts";
+import { calibrateMrt, findMrtKey, mrtAverage, MRT_MIN_READINGS } from "./mrt.ts";
+
+test("the MRT variable is found under the names stations use", () => {
+  assert.equal(findMrtKey(["temp_c", "gbt_ws_mrt", "rh"]), "gbt_ws_mrt");
+  assert.equal(findMrtKey(["mrt", "gbt_ws_mrt"]), "mrt");
+  assert.equal(findMrtKey(["gbt_ws_mrt", "mrt_c"]), "mrt_c");
+  assert.equal(findMrtKey(["mrt_calculated_mrt"]), "mrt_calculated_mrt");
+  assert.equal(findMrtKey(["temp_c", "smrt_x", "wind_ms"]), undefined);
+});
 
 test("the correction is factor times average plus offset", () => {
   assert.equal(calibrateMrt(40, { factor: 0.5, offset: 2 }), 22);
