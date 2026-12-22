@@ -14,6 +14,7 @@ import { openFlasherForStation } from "@/lib/wizard/flash-handoff";
 import { GdexPanel } from "@/components/gdex-panel";
 import { MultiChart, seriesColor } from "@/components/multi-chart";
 import { PlaceForm } from "@/components/location-fields";
+import { SelectBox } from "@/components/select-box";
 import { MRT_WINDOW_MIN } from "@/lib/platform/mrt";
 
 export const Route = createFileRoute("/stations/$slug")({
@@ -29,8 +30,31 @@ function StationPage() {
   const navigate = useNavigate();
   const [range, setRange] = useState<Range>("24h");
   const [picked, setPicked] = useState<string[]>([]);
+  const [sort, setSort] = useState<"az" | "za" | "new">("az"); // the order of the tiles on the board: A to Z unless the reader chooses otherwise
   const slots = useRef<Record<string, number>>({}); // which palette colour each variable on the chart has
   const [newApiKey, setNewApiKey] = useState<string | null>(null);
+  // What the reader picked (the variables on the chart and the time range) is remembered in this browser, per station, so a refresh keeps it.
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    setRestored(false);
+    try {
+      const saved = JSON.parse(localStorage.getItem(`station-board:${slug}`) ?? "null") as { range?: string; picked?: unknown } | null;
+      if (saved && typeof saved.range === "string" && saved.range in RANGES) setRange(saved.range as Range);
+      if (saved && (saved as { sort?: string }).sort && ["az", "za", "new"].includes((saved as { sort: string }).sort)) setSort((saved as { sort: "az" | "za" | "new" }).sort);
+      if (saved && Array.isArray(saved.picked)) setPicked(saved.picked.filter((x): x is string => typeof x === "string").slice(0, 6));
+    } catch {
+      // unreadable or blocked storage: start fresh
+    }
+    setRestored(true);
+  }, [slug]);
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      localStorage.setItem(`station-board:${slug}`, JSON.stringify({ range, picked, sort }));
+    } catch {
+      // storage full or blocked: the choice simply is not remembered
+    }
+  }, [slug, restored, range, picked, sort]);
   const view = useAsync(() => stationView({ data: { slug, range, metrics: picked, share } }), [slug, range, picked.join(","), share], 20000);
 
   if (view.loading && !view.data) return <p className="mx-auto max-w-5xl px-4 py-16 text-muted">Loading station…</p>;
@@ -49,8 +73,12 @@ function StationPage() {
   }
 
   const { station, multi, canEdit, viaLink, mrt } = view.data;
-  const metrics = Object.entries(station.last_values);
-  const names = metrics.map(([k]) => k);
+  const metrics = Object.entries(station.last_values).sort((a, b) =>
+    sort === "new" ? new Date(b[1].t).getTime() - new Date(a[1].t).getTime() || metricInfo(a[0]).label.localeCompare(metricInfo(b[0]).label, undefined, { sensitivity: "base", numeric: true })
+    : (sort === "za" ? -1 : 1) * metricInfo(a[0]).label.localeCompare(metricInfo(b[0]).label, undefined, { sensitivity: "base", numeric: true }),
+  );
+  // The chart's default is the first variable in the station's own order, not the sorted one, so sorting the board never changes the chart.
+  const names = Object.keys(station.last_values);
   // The variables on the chart: what the reader picked, or the first one until they pick.
   const shown = picked.filter((k) => names.includes(k));
   const chosen = shown.length ? shown : names.slice(0, 1);
@@ -107,7 +135,24 @@ function StationPage() {
       ) : null}
 
       {metrics.length ? (
-        <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+        <div className="mt-6 flex items-center justify-end gap-2 text-sm text-muted">
+          <span>Sort</span>
+          <SelectBox
+            label="Sort the readings"
+            className="min-h-9 w-auto min-w-36 rounded-full px-3 text-sm"
+            value={sort}
+            onChange={(v) => setSort(v as "az" | "za" | "new")}
+            options={[
+              { value: "az", label: "A to Z" },
+              { value: "za", label: "Z to A" },
+              { value: "new", label: "Newest first" },
+            ]}
+          />
+        </div>
+      ) : null}
+
+      {metrics.length ? (
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
           {metrics.map(([k, x]) => {
             const m = metricInfo(k);
             const on = chosen.includes(k);
@@ -127,7 +172,7 @@ function StationPage() {
                 className={cn("relative cursor-grab rounded-xl border bg-card px-2.5 py-2 text-left active:cursor-grabbing", on ? "border-2 border-kelp" : "border-line")}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <p className="min-w-0 truncate text-xs leading-tight text-muted" title={m.label}>{m.label}</p>
+                  <p className="min-w-0 break-words text-[11px] leading-tight text-muted" title={m.label}>{m.label}</p>
                   {on ? <span className="mt-0.5 size-3 shrink-0 rounded-full" style={{ background: colorOf(k) }} aria-hidden /> : null}
                 </div>
                 <p className={cn("mt-0.5 font-display text-lg leading-tight tabular-nums", old && "text-muted/60")} title={old ? "Last reading is more than 30 minutes old" : undefined}>
@@ -148,7 +193,7 @@ function StationPage() {
                 className="rounded-xl border border-line bg-card px-2.5 py-2 text-left"
                 title={`Average of the last ${MRT_WINDOW_MIN} minutes (${mrt.n} readings).${mrt.calibrated != null ? ` ${Math.round(mrt.avg * 10) / 10} °C before the correction.` : ""}`}
               >
-                <p className="min-w-0 truncate text-xs leading-tight text-muted">{mrt.calibrated != null ? "Avg MRT cal" : "Avg MRT"}</p>
+                <p className="min-w-0 break-words text-[11px] leading-tight text-muted">{mrt.calibrated != null ? "Avg MRT cal" : "Avg MRT"}</p>
                 <p className="mt-0.5 font-display text-lg leading-tight tabular-nums">
                   {Math.round((mrt.calibrated ?? mrt.avg) * 10) / 10}
                   <span className="ml-1 text-xs text-muted">°C</span>
