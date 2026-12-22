@@ -140,3 +140,147 @@ export function mrtFromInputs(series: { globe: Pt[]; air: Pt[]; wind: Pt[] }, mi
   }
   return out;
 }
+
+/*
+ * The averaged MRT as shown on the board: spike filter, then the 15-minute average, then a time-of-day correction.
+ *
+ * 1. Spike filter. Each minute's MRT becomes the LOWEST MRT within 2 minutes before and 2 minutes after it. A spike that lasts
+ *    only a minute or two (a gust against a globe that has not responded) is cancelled; a rise that holds for longer than that,
+ *    which is the globe really heating, passes through.
+ * 2. The mean of the last 15 minutes of that.
+ * 3. Time-of-day correction (the lab's rule, NOT fitted to a reference instrument): at solar noon the average is lowered by
+ *    MRT_DAY_OFFSET degrees; at night it is the air temperature; in between the weight follows the height of the sun, so the
+ *    change grows toward noon and shrinks toward evening.
+ */
+export const MRT_DAY_OFFSET = 7;
+export const SPIKE_HALF_WINDOW_MIN = 2;
+
+const RAD = Math.PI / 180;
+
+/** Sun's declination in degrees for a moment (NOAA-style low-precision formula, good to about 0.01°). */
+export function solarDeclinationDeg(date: Date): number {
+  const n = (date.getTime() - Date.UTC(2000, 0, 1, 12)) / 86_400_000;
+  const L = (280.46 + 0.9856474 * n) % 360;
+  const g = ((357.528 + 0.9856003 * n) % 360) * RAD;
+  const lambda = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD;
+  const eps = (23.439 - 4e-7 * n) * RAD;
+  return Math.asin(Math.sin(eps) * Math.sin(lambda)) / RAD;
+}
+
+/** Height of the sun above the horizon in degrees (negative at night) at a place and moment. */
+export function solarElevationDeg(date: Date, latDeg: number, lonDeg: number): number {
+  const n = (date.getTime() - Date.UTC(2000, 0, 1, 12)) / 86_400_000;
+  const L = (280.46 + 0.9856474 * n) % 360;
+  const g = ((357.528 + 0.9856003 * n) % 360) * RAD;
+  const lambda = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD;
+  const eps = (23.439 - 4e-7 * n) * RAD;
+  const dec = Math.asin(Math.sin(eps) * Math.sin(lambda));
+  const ra = Math.atan2(Math.cos(eps) * Math.sin(lambda), Math.cos(lambda)) / RAD;
+  const gmstDeg = (((18.697374558 + 24.06570982441908 * n) % 24) * 15 + 360) % 360;
+  const hour = (gmstDeg + lonDeg - ra) * RAD;
+  const lat = latDeg * RAD;
+  return Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(hour)) / RAD;
+}
+
+/** 0 at night, 1 at solar noon, following the sun's height in between (relative to that day's noon height). */
+export function daylightWeight(date: Date, latDeg: number, lonDeg: number): number {
+  const noon = 90 - Math.abs(latDeg - solarDeclinationDeg(date));
+  if (noon <= 0) return 0;
+  const e = solarElevationDeg(date, latDeg, lonDeg);
+  if (e <= 0) return 0;
+  return Math.min(1, Math.sin(e * RAD) / Math.sin(noon * RAD));
+}
+
+/** The corrected value: by day the average lowered by MRT_DAY_OFFSET, by night the air temperature, blended by `weight`. */
+export function correctMrtForTime(mrt: number, airC: number | null, weight: number): number {
+  const night = airC ?? mrt;
+  return weight * (mrt - MRT_DAY_OFFSET) + (1 - weight) * night;
+}
+
+/** Lowest value within `half` points either side of each point; gaps (null) are ignored; a point with nothing near it stays null. */
+export function lowestNear(values: (number | null)[], half = SPIKE_HALF_WINDOW_MIN): (number | null)[] {
+  return values.map((_, i) => {
+    let m: number | null = null;
+    for (let j = Math.max(0, i - half); j <= Math.min(values.length - 1, i + half); j++) {
+      const v = values[j];
+      if (v !== null && Number.isFinite(v) && (m === null || v < m)) m = v;
+    }
+    return m;
+  });
+}
+
+export type FineMrtPoint = { t: number; mrt: number | null; air: number | null };
+export type AveragedMrtPoint = { t: string; /** after the filter and the 15-minute mean, before the time-of-day correction */ raw: number; avg: number; min: number; max: number; n: number };
+
+/**
+ * Per-minute MRT (and air) in, the averaged MRT out, one point per input minute that has an answer. `place` is the station's
+ * latitude and longitude; without it the time-of-day correction cannot be worked out and is skipped (the plain average is returned).
+ */
+export function averagedMrtLine(minutes: FineMrtPoint[], place: { lat: number; lon: number } | null, window = MRT_WINDOW_MIN): AveragedMrtPoint[] {
+  const filtered = lowestNear(minutes.map((m) => m.mrt));
+  const out: AveragedMrtPoint[] = [];
+  let lo = 0;
+  for (let i = 0; i < minutes.length; i++) {
+    while (minutes[lo].t <= minutes[i].t - window * 60_000) lo++;
+    let s = 0;
+    let n = 0;
+    let sa = 0;
+    let na = 0;
+    for (let j = lo; j <= i; j++) {
+      const f = filtered[j];
+      if (f !== null) {
+        s += f;
+        n += 1;
+      }
+      const a = minutes[j].air;
+      if (a !== null && Number.isFinite(a)) {
+        sa += a;
+        na += 1;
+      }
+    }
+    if (!n) continue;
+    const raw = s / n;
+    const air = na ? sa / na : null;
+    const value = place ? correctMrtForTime(raw, air, daylightWeight(new Date(minutes[i].t), place.lat, place.lon)) : raw;
+    out.push({ t: new Date(minutes[i].t).toISOString(), raw, avg: value, min: value, max: value, n });
+  }
+  return out;
+}
+
+/** One reading series by minute: time in ms (start of the minute) and the mean in that minute. */
+export type MinuteSeries = { t: number; v: number }[];
+
+/**
+ * The per-minute table the averaged line is made from. Each minute's MRT is the formula on that minute's globe, air and wind
+ * (air is carried forward up to 10 minutes, as the air sensor reports less often). Without the three inputs the station's own
+ * MRT readings are used instead.
+ */
+export function minuteGrid(src: { globe?: MinuteSeries; air?: MinuteSeries; wind?: MinuteSeries; mrt?: MinuteSeries }, fromMs: number, toMs: number): FineMrtPoint[] {
+  const idx = (s?: MinuteSeries) => new Map((s ?? []).map((p) => [Math.floor(p.t / 60_000), p.v]));
+  const g = idx(src.globe);
+  const a = idx(src.air);
+  const w = idx(src.wind);
+  const m = idx(src.mrt);
+  const useInputs = Boolean(src.globe && src.air && src.wind);
+  const out: FineMrtPoint[] = [];
+  let lastAir: number | null = null;
+  let lastAirK = -Infinity;
+  for (let k = Math.floor(fromMs / 60_000); k <= Math.floor(toMs / 60_000); k++) {
+    const av = a.get(k);
+    if (av !== undefined) {
+      lastAir = av;
+      lastAirK = k;
+    }
+    const air = k - lastAirK <= 10 ? lastAir : null;
+    let mrt: number | null = null;
+    if (useInputs) {
+      const gv = g.get(k);
+      const wv = w.get(k);
+      if (gv !== undefined && air !== null && wv !== undefined) mrt = mrtFormula(gv, air, wv);
+    } else {
+      mrt = m.get(k) ?? null;
+    }
+    out.push({ t: k * 60_000, mrt, air });
+  }
+  return out;
+}

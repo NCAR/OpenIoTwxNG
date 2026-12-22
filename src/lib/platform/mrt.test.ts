@@ -77,3 +77,55 @@ test("the three inputs are found by the names the RP2040 station uses", async ()
   assert.deepEqual(findMrtInputs(["bme680_temperature", "tmp117_temperature", "ws302_ws", "scd40_temperature"]), { globe: "tmp117_temperature", air: "bme680_temperature", wind: "ws302_ws" });
   assert.equal(findMrtInputs(["bme680_temperature", "ws302_ws"]), null);
 });
+
+test("the sun: height at Tempe at noon in December, none at night", async () => {
+  const { solarElevationDeg, daylightWeight, solarDeclinationDeg } = await import("./mrt.ts");
+  const noon = new Date("2026-12-21T19:00:00Z"); // about solar noon at 111.9 W
+  assert.ok(Math.abs(solarDeclinationDeg(noon) + 23.44) < 0.1);
+  assert.ok(Math.abs(solarElevationDeg(noon, 33.42, -111.93) - 33.1) < 1.5);
+  assert.ok(solarElevationDeg(new Date("2026-12-22T07:00:00Z"), 33.42, -111.93) < 0);
+  assert.ok(daylightWeight(noon, 33.42, -111.93) > 0.97);
+  assert.equal(daylightWeight(new Date("2026-12-22T07:00:00Z"), 33.42, -111.93), 0);
+  const morning = daylightWeight(new Date("2026-12-21T16:00:00Z"), 33.42, -111.93);
+  assert.ok(morning > 0 && morning < 0.9); // 9 in the morning: part way
+});
+
+test("the correction is the air temperature at night and 7 degrees lower at noon", async () => {
+  const { correctMrtForTime, MRT_DAY_OFFSET } = await import("./mrt.ts");
+  assert.equal(correctMrtForTime(5, 14, 0), 14);
+  assert.equal(correctMrtForTime(50, 20, 1), 50 - MRT_DAY_OFFSET);
+  assert.equal(correctMrtForTime(50, null, 0), 50); // no air reading: leave it as it is
+  const mid = correctMrtForTime(50, 20, 0.5);
+  assert.ok(mid > 20 && mid < 43);
+});
+
+test("the spike filter takes the lowest within 2 minutes either side and ignores gaps", async () => {
+  const { lowestNear } = await import("./mrt.ts");
+  assert.deepEqual(lowestNear([10, 10, 90, 10, 10, 10], 2), [10, 10, 10, 10, 10, 10]);
+  // a rise that holds for longer than the window passes through at its start
+  assert.deepEqual(lowestNear([10, 10, 10, 60, 60, 60, 60, 60, 60], 2), [10, 10, 10, 10, 10, 60, 60, 60, 60]);
+  assert.deepEqual(lowestNear([null, 5, null], 1), [5, 5, 5]);
+  assert.deepEqual(lowestNear([null, null], 2), [null, null]);
+});
+
+test("a one-minute gust does not show on the averaged line", async () => {
+  const { averagedMrtLine } = await import("./mrt.ts");
+  const t0 = Date.UTC(2026, 0, 1, 19, 0, 0);
+  const calm = Array.from({ length: 40 }, (_, i) => ({ t: t0 + i * 60_000, mrt: 30, air: 22 }));
+  const gust = calm.map((p, i) => (i === 30 ? { ...p, mrt: 90 } : p));
+  const a = averagedMrtLine(calm, null);
+  const b = averagedMrtLine(gust, null);
+  assert.equal(b.at(-1)!.raw, a.at(-1)!.raw);
+});
+
+test("the minute table carries air forward for 10 minutes and uses the formula on the three inputs", async () => {
+  const { minuteGrid, mrtFormula } = await import("./mrt.ts");
+  const t0 = Date.UTC(2026, 0, 1, 12, 0, 0);
+  const ser = (vals: (number | undefined)[]) => vals.flatMap((v, i) => (v === undefined ? [] : [{ t: t0 + i * 60_000, v }]));
+  const grid = minuteGrid({ globe: ser(Array(15).fill(34)), air: ser([22, ...Array(14).fill(undefined)]), wind: ser(Array(15).fill(0.5)) }, t0, t0 + 14 * 60_000);
+  assert.equal(grid.length, 15);
+  assert.equal(grid[0].mrt, mrtFormula(34, 22, 0.5));
+  assert.equal(grid[10].air, 22); // 10 minutes on: still carried
+  assert.equal(grid[11].air, null); // 11 minutes on: too old
+  assert.equal(grid[11].mrt, null);
+});

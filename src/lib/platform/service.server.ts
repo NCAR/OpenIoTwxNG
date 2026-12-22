@@ -583,6 +583,17 @@ export async function recentAverage(stationId: string, metric: string, minutes: 
   return { avg: rows[0]?.avg == null ? null : Number(rows[0].avg), n: Number(rows[0]?.n ?? 0) };
 }
 
+/** One variable by the minute (mean per minute), from a time on. For the averaged MRT, which needs the minute-level readings. */
+export async function stationMinuteSeries(stationId: string, metric: string, from: Date): Promise<{ t: number; v: number }[]> {
+  const sql = await getSql();
+  const rows = await sql.query<{ t: string; v: number }>(
+    `select (extract(epoch from date_bin('1 minute', time, timestamptz '2000-01-01')) * 1000)::text as t, avg(value) as v
+     from measurements where station_id = $1 and metric = $2 and time >= $3 group by 1 order by 1`,
+    [stationId, metric, from],
+  );
+  return rows.map((r) => ({ t: Number(r.t), v: Number(r.v) }));
+}
+
 export type SeriesPoint = { t: string; avg: number; min: number; max: number };
 
 /** Pick raw rows for short windows and the hourly rollup for long ones, bucketed so a chart never gets more than ~300 points. */

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { adminMiddleware, appUserMiddleware } from "./middleware";
-import type { Range } from "./metrics";
+import { RANGES, type Range } from "./metrics";
 
 const id = z.string().uuid();
 const range = z.enum(["6h", "24h", "7d", "30d", "1y"]);
@@ -187,7 +187,16 @@ export const stationView = createServerFn({ method: "GET" })
     const r: Range = data.range ?? "24h";
     const series = metric ? await svc.stationSeries(station.id, metric, r) : [];
     // Several variables at once (for the overlay / side-by-side chart): only ones this reader may see.
-    const { findMrtKey, findMrtInputs, MRT_AVG_KEY, MRT_WINDOW_MIN, mrtAverage, mrtFormula, mrtFromInputs, rollingMrtAverage } = await import("./mrt");
+    const { findMrtKey, findMrtInputs, MRT_AVG_KEY, MRT_WINDOW_MIN, averagedMrtLine, correctMrtForTime, daylightWeight, minuteGrid, MRT_MIN_READINGS, mrtFromInputs, rollingMrtAverage } = await import("./mrt");
+    const place = station.latitude != null && station.longitude != null ? { lat: station.latitude, lon: station.longitude } : null;
+    // The minute-level table the averaged MRT is made from, for `minutes` minutes back (plus 20 for the average to warm up).
+    const minuteTable = async (minutes: number) => {
+      const to = Date.now();
+      const from = new Date(to - (minutes + 20) * 60_000);
+      const [globe, air, wind] = inputs ? await Promise.all([inputs.globe, inputs.air, inputs.wind].map((k) => svc.stationMinuteSeries(station.id, k, from))) : [undefined, undefined, undefined];
+      const stored = !inputs && mrtKey ? await svc.stationMinuteSeries(station.id, mrtKey, from) : undefined;
+      return minuteGrid({ globe, air, wind, mrt: stored }, from.getTime(), to);
+    };
     const mrtKey = findMrtKey(metrics);
     // The averaged MRT is worked out from the averaged globe, air and wind readings when the reader may see all three (see mrt.ts for why).
     const inputs = findMrtInputs(metrics);
@@ -197,24 +206,34 @@ export const stationView = createServerFn({ method: "GET" })
     const multi: Record<string, Awaited<ReturnType<typeof svc.stationSeries>>> = {};
     await Promise.all(wanted.map(async (m) => { multi[m] = await svc.stationSeries(station.id, m === MRT_AVG_KEY && mrtKey ? mrtKey : m, r); }));
     if (mrtKey && multi[MRT_AVG_KEY]) {
+      const hours = RANGES[r].hours;
       let line: typeof multi[string] = [];
-      if (inputs) {
+      if (hours <= 48) {
+        // Short ranges: minute by minute, lowest of +-2 minutes, 15-minute mean, then the time-of-day correction (see mrt.ts).
+        const cutoff = Date.now() - hours * 3600_000;
+        const pts = averagedMrtLine(await minuteTable(hours * 60), place).filter((p) => new Date(p.t).getTime() >= cutoff);
+        const step = Math.max(1, Math.ceil(pts.length / 300));
+        line = pts.filter((_, i) => i % step === 0 || i === pts.length - 1).map((p) => ({ t: p.t, avg: p.avg, min: p.avg, max: p.avg }));
+      } else if (inputs) {
+        // Long ranges hold hourly means: the formula on those, corrected for the time of day, with no minute-level filter.
         const [globe, air, wind] = await Promise.all([inputs.globe, inputs.air, inputs.wind].map((k) => svc.stationSeries(station.id, k, r)));
-        line = mrtFromInputs({ globe, air, wind });
+        const airAt = new Map(air.map((p) => [p.t, +p.avg]));
+        line = mrtFromInputs({ globe, air, wind }).map((p) => {
+          const v = place ? correctMrtForTime(p.avg, airAt.get(p.t) ?? null, daylightWeight(new Date(p.t), place.lat, place.lon)) : p.avg;
+          return { t: p.t, avg: v, min: v, max: v };
+        });
       }
-      // Without the three inputs (or when they give nothing), fall back to averaging the station's own MRT.
+      // Nothing to work from: fall back to averaging the station's own MRT.
       multi[MRT_AVG_KEY] = line.length ? line : rollingMrtAverage(multi[MRT_AVG_KEY]);
     }
     const canEdit = owner;
     // The averaged MRT for the board, only if this reader may see the MRT variable at all.
-    let mrt: ReturnType<typeof mrtAverage> = null;
+    let mrt: import("./mrt").MrtAverage | null = null;
     if (mrtKey) {
-      const w = await svc.recentAverage(station.id, mrtKey, MRT_WINDOW_MIN);
-      mrt = mrtAverage(mrtKey, w.avg, w.n);
-      if (inputs && mrt) {
-        const [g, a, v] = await Promise.all([inputs.globe, inputs.air, inputs.wind].map((k) => svc.recentAverage(station.id, k, MRT_WINDOW_MIN)));
-        const f = g.avg !== null && a.avg !== null && v.avg !== null ? mrtFormula(g.avg, a.avg, v.avg) : null;
-        if (f !== null) mrt = mrtAverage(mrtKey, f, Math.min(w.n, g.n, a.n, v.n));
+      // The tile is the newest point of the same line the chart draws.
+      const last = averagedMrtLine(await minuteTable(MRT_WINDOW_MIN), place).at(-1);
+      if (last && Date.now() - new Date(last.t).getTime() <= 5 * 60_000 && last.n >= MRT_MIN_READINGS) {
+        mrt = { key: mrtKey, avg: last.raw, n: last.n, calibrated: place ? last.avg : null };
       }
     }
     return { station, metric: metric ?? null, series, multi, canEdit, viaLink, mrt };
