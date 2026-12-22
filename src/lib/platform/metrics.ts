@@ -48,6 +48,7 @@ const GATEWAY_LABELS: [string, string, string][] = [
   ["rainfall_total", "Rain total", "mm"],
   ["rain_intensity", "Rain intensity", "mm/h"],
   ["gas_resistance", "Gas resistance", "Ω"],
+  ["mrt_avg15", "Avg MRT (15 min)", "°C"],
   ["mrt", "Mean radiant temperature", "°C"],
   ["ws", "Wind speed", "m/s"],
   ["wd", "Wind direction", "°"],

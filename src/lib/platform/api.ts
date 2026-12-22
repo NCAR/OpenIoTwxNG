@@ -187,14 +187,16 @@ export const stationView = createServerFn({ method: "GET" })
     const r: Range = data.range ?? "24h";
     const series = metric ? await svc.stationSeries(station.id, metric, r) : [];
     // Several variables at once (for the overlay / side-by-side chart): only ones this reader may see.
-    const picked = (data.metrics ?? []).filter((m, i, a) => metrics.includes(m) && a.indexOf(m) === i);
+    const { findMrtKey, MRT_AVG_KEY, MRT_WINDOW_MIN, mrtAverage, rollingMrtAverage } = await import("./mrt");
+    const mrtKey = findMrtKey(metrics);
+    // The averaged MRT can be charted like a variable of its own, when the reader may see the MRT it comes from.
+    const picked = (data.metrics ?? []).filter((m, i, a) => (metrics.includes(m) || (m === MRT_AVG_KEY && Boolean(mrtKey))) && a.indexOf(m) === i);
     const wanted = picked.length ? picked : metric ? [metric] : [];
     const multi: Record<string, Awaited<ReturnType<typeof svc.stationSeries>>> = {};
-    await Promise.all(wanted.map(async (m) => { multi[m] = await svc.stationSeries(station.id, m, r); }));
+    await Promise.all(wanted.map(async (m) => { multi[m] = await svc.stationSeries(station.id, m === MRT_AVG_KEY && mrtKey ? mrtKey : m, r); }));
+    if (mrtKey && multi[MRT_AVG_KEY]) multi[MRT_AVG_KEY] = rollingMrtAverage(multi[MRT_AVG_KEY]);
     const canEdit = owner;
     // The averaged MRT for the board, only if this reader may see the MRT variable at all.
-    const { findMrtKey, MRT_WINDOW_MIN, mrtAverage } = await import("./mrt");
-    const mrtKey = findMrtKey(Object.keys(station.last_values));
     let mrt: ReturnType<typeof mrtAverage> = null;
     if (mrtKey) {
       const w = await svc.recentAverage(station.id, mrtKey, MRT_WINDOW_MIN);

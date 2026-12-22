@@ -30,3 +30,17 @@ test("with no correction fitted the average is shown as it is", () => {
   assert.equal(a.n, 50);
   assert.equal(a.calibrated, null);
 });
+
+test("the rolling average uses the points in the 15 minutes up to each one", async () => {
+  const { rollingMrtAverage } = await import("./mrt.ts");
+  const t0 = Date.UTC(2026, 0, 1, 12, 0, 0);
+  const pts = [0, 5, 10, 15, 20].map((m, i) => ({ t: new Date(t0 + m * 60_000).toISOString(), avg: (i + 1) * 10, min: (i + 1) * 10 - 1, max: (i + 1) * 10 + 1 }));
+  const r = rollingMrtAverage(pts, 15);
+  assert.equal(r.length, 5);
+  assert.equal(r[0].avg, 10); // only itself
+  assert.equal(r[2].avg, 20); // 10, 20, 30
+  assert.equal(r[3].avg, 30); // the 12:00 point is exactly 15 minutes back, so it has dropped out: 20, 30, 40
+  assert.equal(r[4].avg, 40); // 30, 40, 50
+  assert.equal(r[4].min, 29);
+  assert.equal(r[4].max, 51);
+});

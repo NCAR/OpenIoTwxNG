@@ -39,3 +39,35 @@ export function mrtAverage(key: string, avg: number | null | undefined, n: numbe
   if (avg == null || !Number.isFinite(avg) || n < MRT_MIN_READINGS) return null;
   return { key, avg, n, calibrated: calibrateMrt(avg) };
 }
+
+/** The key the averaged MRT goes by on the chart. It is worked out from the MRT series, not stored. */
+export const MRT_AVG_KEY = "mrt_avg15";
+
+type Pt = { t: string; avg: number; min: number; max: number };
+
+/**
+ * The averaged MRT over time, for the chart: each point is the mean of the MRT points in the 15 minutes up to it (with the
+ * correction applied, if one is set). Points are equal-sized time buckets, so an equal mean of them is the mean of the window.
+ * Where the buckets are an hour wide (long ranges) a window holds only the point itself, so the line is simply the hourly mean.
+ */
+export function rollingMrtAverage(points: Pt[], minutes = MRT_WINDOW_MIN): Pt[] {
+  const ms = minutes * 60_000;
+  const times = points.map((p) => new Date(p.t).getTime());
+  const out: Pt[] = [];
+  let lo = 0;
+  for (let i = 0; i < points.length; i++) {
+    while (times[lo] <= times[i] - ms) lo++;
+    let sum = 0;
+    let mn = Infinity;
+    let mx = -Infinity;
+    for (let j = lo; j <= i; j++) {
+      sum += +points[j].avg;
+      mn = Math.min(mn, +points[j].min);
+      mx = Math.max(mx, +points[j].max);
+    }
+    const n = i - lo + 1;
+    const f = (v: number) => calibrateMrt(v) ?? v;
+    out.push({ t: points[i].t, avg: f(sum / n), min: f(mn), max: f(mx) });
+  }
+  return out;
+}

@@ -15,7 +15,7 @@ import { GdexPanel } from "@/components/gdex-panel";
 import { MultiChart, seriesColor } from "@/components/multi-chart";
 import { PlaceForm } from "@/components/location-fields";
 import { SelectBox } from "@/components/select-box";
-import { MRT_WINDOW_MIN } from "@/lib/platform/mrt";
+import { MRT_AVG_KEY, MRT_WINDOW_MIN } from "@/lib/platform/mrt";
 
 export const Route = createFileRoute("/stations/$slug")({
   head: () => ({ meta: [{ title: "Station | OpenIoTwx" }] }),
@@ -78,7 +78,8 @@ function StationPage() {
     : (sort === "za" ? -1 : 1) * metricInfo(a[0]).label.localeCompare(metricInfo(b[0]).label, undefined, { sensitivity: "base", numeric: true }),
   );
   // The chart's default is the first variable in the station's own order, not the sorted one, so sorting the board never changes the chart.
-  const names = Object.keys(station.last_values);
+  // The averaged MRT can be put on the chart like a variable: it is listed last, so the chart's default variable is unchanged.
+  const names = [...Object.keys(station.last_values), ...(mrt ? [MRT_AVG_KEY] : [])];
   // The variables on the chart: what the reader picked, or the first one until they pick.
   const shown = picked.filter((k) => names.includes(k));
   const chosen = shown.length ? shown : names.slice(0, 1);
@@ -188,18 +189,29 @@ function StationPage() {
             if (!mrt || k !== mrt.key) return [tile];
             return [
               tile,
-              <div
+              <button
                 key={`${k}-avg`}
-                className="rounded-xl border border-line bg-card px-2.5 py-2 text-left"
-                title={`Average of the last ${MRT_WINDOW_MIN} minutes (${mrt.n} readings).${mrt.calibrated != null ? ` ${Math.round(mrt.avg * 10) / 10} °C before the correction.` : ""}`}
+                type="button"
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData("text/x-metric", MRT_AVG_KEY);
+                  e.dataTransfer.effectAllowed = "copy";
+                }}
+                onClick={() => toggle(MRT_AVG_KEY)}
+                aria-pressed={chosen.includes(MRT_AVG_KEY)}
+                className={cn("relative cursor-grab rounded-xl border bg-card px-2.5 py-2 text-left active:cursor-grabbing", chosen.includes(MRT_AVG_KEY) ? "border-2 border-kelp" : "border-line")}
+                title={`Average of the last ${MRT_WINDOW_MIN} minutes (${mrt.n} readings).${mrt.calibrated != null ? ` ${Math.round(mrt.avg * 10) / 10} °C before the correction.` : ""} Click to add or remove it from the chart, or drag it onto the chart.`}
               >
-                <p className="min-w-0 break-words text-[11px] leading-tight text-muted">{mrt.calibrated != null ? "Avg MRT cal" : "Avg MRT"}</p>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 break-words text-[11px] leading-tight text-muted">{mrt.calibrated != null ? "Avg MRT cal" : "Avg MRT"}</p>
+                  {chosen.includes(MRT_AVG_KEY) ? <span className="mt-0.5 size-3 shrink-0 rounded-full" style={{ background: colorOf(MRT_AVG_KEY) }} aria-hidden /> : null}
+                </div>
                 <p className="mt-0.5 font-display text-lg leading-tight tabular-nums">
                   {Math.round((mrt.calibrated ?? mrt.avg) * 10) / 10}
                   <span className="ml-1 text-xs text-muted">°C</span>
                 </p>
                 <p className="text-[11px] leading-tight text-muted">{MRT_WINDOW_MIN}-min average</p>
-              </div>,
+              </button>,
             ];
           })}
         </div>
