@@ -153,7 +153,10 @@ export function mrtFromInputs(series: { globe: Pt[]; air: Pt[]; wind: Pt[] }, mi
  *    change grows toward noon and shrinks toward evening.
  */
 export const MRT_DAY_OFFSET = 7;
-export const SPIKE_HALF_WINDOW_MIN = 2;
+/** The lowest-of window is 15 minutes wide (7 either side): an episode shorter than that is cancelled, a rise that lasts passes through. */
+export const SPIKE_HALF_WINDOW_MIN = 7;
+/** The averaged MRT is never allowed below the globe temperature plus this (the highest of the globe now, over 5 minutes and over 15): in the sun the MRT is above the globe. */
+export const MRT_ABOVE_GLOBE = 0.5;
 
 const RAD = Math.PI / 180;
 
@@ -209,7 +212,7 @@ export function lowestNear(values: (number | null)[], half = SPIKE_HALF_WINDOW_M
   });
 }
 
-export type FineMrtPoint = { t: number; mrt: number | null; air: number | null };
+export type FineMrtPoint = { t: number; mrt: number | null; air: number | null; globe?: number | null };
 export type AveragedMrtPoint = { t: string; /** after the filter and the 15-minute mean, before the time-of-day correction */ raw: number; avg: number; min: number; max: number; n: number };
 
 /**
@@ -226,6 +229,10 @@ export function averagedMrtLine(minutes: FineMrtPoint[], place: { lat: number; l
     let n = 0;
     let sa = 0;
     let na = 0;
+    let sg = 0;
+    let ng = 0;
+    let sg5 = 0;
+    let ng5 = 0;
     for (let j = lo; j <= i; j++) {
       const f = filtered[j];
       if (f !== null) {
@@ -237,11 +244,26 @@ export function averagedMrtLine(minutes: FineMrtPoint[], place: { lat: number; l
         sa += a;
         na += 1;
       }
+      const gv = minutes[j].globe;
+      if (gv != null && Number.isFinite(gv)) {
+        sg += gv;
+        ng += 1;
+        if (minutes[j].t > minutes[i].t - 5 * 60_000) {
+          sg5 += gv;
+          ng5 += 1;
+        }
+      }
     }
     if (!n) continue;
     const raw = s / n;
     const air = na ? sa / na : null;
-    const value = place ? correctMrtForTime(raw, air, daylightWeight(new Date(minutes[i].t), place.lat, place.lon)) : raw;
+    let value = place ? correctMrtForTime(raw, air, daylightWeight(new Date(minutes[i].t), place.lat, place.lon)) : raw;
+    if (ng) {
+      // never below the globe: the correction must not drag it under, and the globe can rise faster than its own 15-minute mean
+      const now = minutes[i].globe;
+      const top = Math.max(sg / ng, ng5 ? sg5 / ng5 : -Infinity, now != null && Number.isFinite(now) ? now : -Infinity);
+      value = Math.max(value, top + MRT_ABOVE_GLOBE);
+    }
     out.push({ t: new Date(minutes[i].t).toISOString(), raw, avg: value, min: value, max: value, n });
   }
   return out;
@@ -280,7 +302,7 @@ export function minuteGrid(src: { globe?: MinuteSeries; air?: MinuteSeries; wind
     } else {
       mrt = m.get(k) ?? null;
     }
-    out.push({ t: k * 60_000, mrt, air });
+    out.push({ t: k * 60_000, mrt, air, globe: g.get(k) ?? null });
   }
   return out;
 }

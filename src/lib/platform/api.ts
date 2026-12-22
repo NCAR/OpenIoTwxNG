@@ -187,7 +187,7 @@ export const stationView = createServerFn({ method: "GET" })
     const r: Range = data.range ?? "24h";
     const series = metric ? await svc.stationSeries(station.id, metric, r) : [];
     // Several variables at once (for the overlay / side-by-side chart): only ones this reader may see.
-    const { findMrtKey, findMrtInputs, MRT_AVG_KEY, MRT_WINDOW_MIN, averagedMrtLine, correctMrtForTime, daylightWeight, minuteGrid, MRT_MIN_READINGS, mrtFromInputs, rollingMrtAverage } = await import("./mrt");
+    const { findMrtKey, findMrtInputs, MRT_AVG_KEY, MRT_WINDOW_MIN, averagedMrtLine, correctMrtForTime, daylightWeight, minuteGrid, MRT_ABOVE_GLOBE, MRT_MIN_READINGS, mrtFromInputs, rollingMrtAverage } = await import("./mrt");
     const place = station.latitude != null && station.longitude != null ? { lat: station.latitude, lon: station.longitude } : null;
     // The minute-level table the averaged MRT is made from, for `minutes` minutes back (plus 20 for the average to warm up).
     const minuteTable = async (minutes: number) => {
@@ -218,8 +218,11 @@ export const stationView = createServerFn({ method: "GET" })
         // Long ranges hold hourly means: the formula on those, corrected for the time of day, with no minute-level filter.
         const [globe, air, wind] = await Promise.all([inputs.globe, inputs.air, inputs.wind].map((k) => svc.stationSeries(station.id, k, r)));
         const airAt = new Map(air.map((p) => [p.t, +p.avg]));
+        const globeAt = new Map(globe.map((p) => [p.t, +p.avg]));
         line = mrtFromInputs({ globe, air, wind }).map((p) => {
-          const v = place ? correctMrtForTime(p.avg, airAt.get(p.t) ?? null, daylightWeight(new Date(p.t), place.lat, place.lon)) : p.avg;
+          let v = place ? correctMrtForTime(p.avg, airAt.get(p.t) ?? null, daylightWeight(new Date(p.t), place.lat, place.lon)) : p.avg;
+          const gv = globeAt.get(p.t);
+          if (gv !== undefined) v = Math.max(v, gv + MRT_ABOVE_GLOBE);
           return { t: p.t, avg: v, min: v, max: v };
         });
       }

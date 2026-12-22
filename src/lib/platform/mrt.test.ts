@@ -99,6 +99,17 @@ test("the correction is the air temperature at night and 7 degrees lower at noon
   assert.ok(mid > 20 && mid < 43);
 });
 
+test("the averaged line is never below the globe temperature", async () => {
+  const { averagedMrtLine, MRT_ABOVE_GLOBE } = await import("./mrt.ts");
+  const t0 = Date.UTC(2026, 11, 21, 19, 0, 0); // about solar noon in Tempe
+  const pts = Array.from({ length: 30 }, (_, i) => ({ t: t0 + i * 60_000, mrt: 40, air: 22, globe: 36 }));
+  const line = averagedMrtLine(pts, { lat: 33.42, lon: -111.93 });
+  // 40 minus 7 would be 33, under the globe at 36: held at the globe plus the margin
+  assert.ok(Math.abs(line.at(-1)!.avg - (36 + MRT_ABOVE_GLOBE)) < 1e-9);
+  const noGlobe = averagedMrtLine(pts.map((p) => ({ ...p, globe: null })), { lat: 33.42, lon: -111.93 });
+  assert.ok(noGlobe.at(-1)!.avg < 36); // with no globe reading there is no floor
+});
+
 test("the spike filter takes the lowest within 2 minutes either side and ignores gaps", async () => {
   const { lowestNear } = await import("./mrt.ts");
   assert.deepEqual(lowestNear([10, 10, 90, 10, 10, 10], 2), [10, 10, 10, 10, 10, 10]);
