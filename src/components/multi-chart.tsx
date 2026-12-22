@@ -90,14 +90,23 @@ export function MultiChart({
   const [over, setOver] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(760);
+  // Follow the width of the box the chart sits in. The box is a different element in the table view, so look again when that changes,
+  // and also when the window is resized, so the chart always fills the card.
   useEffect(() => {
     const el = box.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => setWidth(Math.max(320, el.clientWidth)));
+    if (!el) return;
+    const measure = () => setWidth(Math.max(320, el.clientWidth));
+    measure();
+    window.addEventListener("resize", measure);
+    if (typeof ResizeObserver === "undefined") return () => window.removeEventListener("resize", measure);
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
-    setWidth(Math.max(320, el.clientWidth));
-    return () => ro.disconnect();
-  }, []);
+    if (el.parentElement) ro.observe(el.parentElement);
+    return () => {
+      window.removeEventListener("resize", measure);
+      ro.disconnect();
+    };
+  }, [table]);
 
   const rows = useMemo(() => {
     const out: Record<string, Row[]> = {};

@@ -110,7 +110,7 @@ test("the averaged line is never below the globe temperature", async () => {
   assert.ok(noGlobe.at(-1)!.avg < 36); // with no globe reading there is no floor
 });
 
-test("the spike filter takes the lowest within 2 minutes either side and ignores gaps", async () => {
+test("the spike filter takes the lowest within the window either side and ignores gaps", async () => {
   const { lowestNear } = await import("./mrt.ts");
   assert.deepEqual(lowestNear([10, 10, 90, 10, 10, 10], 2), [10, 10, 10, 10, 10, 10]);
   // a rise that holds for longer than the window passes through at its start
