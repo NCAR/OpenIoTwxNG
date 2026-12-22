@@ -71,3 +71,72 @@ export function rollingMrtAverage(points: Pt[], minutes = MRT_WINDOW_MIN): Pt[] 
   }
   return out;
 }
+
+/*
+ * MRT from averaged readings.
+ *
+ * The station works out MRT from the globe, air and wind readings of one moment (ISO 7726, forced or natural convection).
+ * The wind reading changes second to second but the globe takes minutes to respond, so a gust gives a "hot" moment that is not
+ * real: on the live data a wind step from 0.4 to 1.8 m/s moved the MRT by 40 °C while the globe moved 0.5 °C. The averaged MRT
+ * is therefore worked out the other way round: average the three readings over the window first, then apply the formula once.
+ * The numbers below are the station firmware's (adafruit-rp2040featherRFM.ino: MRT_GLOBE_DIAMETER_M, MRT_GLOBE_EMISSIVITY).
+ */
+export const GLOBE = { diameterM: 0.038, emissivity: 0.95 } as const;
+const SIGMA = 5.670374419e-8;
+
+/** ISO 7726 MRT in °C from globe, air (both °C) and wind (m/s) - the same formula the station uses. Null when it has no real answer. */
+export function mrtFormula(globeC: number, airC: number, windMs: number, d: number = GLOBE.diameterM, eps: number = GLOBE.emissivity): number | null {
+  if (![globeC, airC, windMs].every(Number.isFinite) || windMs < 0) return null;
+  const hNatural = 1.4 * Math.pow(Math.abs(airC - globeC) / d, 0.25);
+  const hForced = windMs > 0 ? (6.3 * Math.pow(windMs, 0.6)) / Math.pow(d, 0.4) : 0;
+  const h = Math.max(hNatural, hForced);
+  const inner = Math.pow(globeC + 273.15, 4) + (h / (eps * SIGMA)) * (globeC - airC);
+  return inner < 0 ? null : Math.pow(inner, 0.25) - 273.15;
+}
+
+export type MrtInputs = { globe: string; air: string; wind: string };
+
+/**
+ * Which of a station's variables are the three MRT inputs. The RP2040 station uses the TMP117 as the globe, the first BME680 as air
+ * and the WS302 for wind, and other stations may name them plainly. Null unless all three are there.
+ */
+export function findMrtInputs(keys: string[]): MrtInputs | null {
+  const globe = keys.find((k) => /^tmp117_temperature$/i.test(k)) ?? keys.find((k) => /(^|_)globe_temp(erature)?(_c)?$/i.test(k));
+  const air = keys.find((k) => /^bme680_temperature$/i.test(k)) ?? keys.find((k) => /^(temp_c|temperature)$/i.test(k));
+  const wind = keys.find((k) => /(^|_)ws302_ws$/i.test(k)) ?? keys.find((k) => /^(wind_ms|ws)$/i.test(k));
+  return globe && air && wind ? { globe, air, wind } : null;
+}
+
+function windowMean(points: Pt[], t: number, ms: number): number | null {
+  let s = 0;
+  let n = 0;
+  for (const p of points) {
+    const x = new Date(p.t).getTime();
+    if (x <= t && x > t - ms) {
+      s += +p.avg;
+      n += 1;
+    }
+  }
+  return n ? s / n : null;
+}
+
+/**
+ * The averaged-MRT line for the chart: at each globe point, the mean of each input over the last window, put through the formula.
+ * Points where an input has nothing in the window are left out. With hour-wide buckets this is the formula on the hourly means.
+ */
+export function mrtFromInputs(series: { globe: Pt[]; air: Pt[]; wind: Pt[] }, minutes = MRT_WINDOW_MIN): Pt[] {
+  const ms = minutes * 60_000;
+  const out: Pt[] = [];
+  for (const g of series.globe) {
+    const t = new Date(g.t).getTime();
+    const tg = windowMean(series.globe, t, ms);
+    const ta = windowMean(series.air, t, ms);
+    const va = windowMean(series.wind, t, ms);
+    if (tg === null || ta === null || va === null) continue;
+    const m = mrtFormula(tg, ta, va);
+    if (m === null) continue;
+    const v = calibrateMrt(m) ?? m;
+    out.push({ t: g.t, avg: v, min: v, max: v });
+  }
+  return out;
+}
