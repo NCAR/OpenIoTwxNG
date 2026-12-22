@@ -146,11 +146,11 @@ function StationPage() {
               <div
                 key={`${k}-avg`}
                 className="rounded-xl border border-line bg-card px-2.5 py-2 text-left"
-                title={`Average of the last ${MRT_WINDOW_MIN} minutes (${mrt.n} readings): ${Math.round(mrt.avg * 10) / 10} °C before the correction.${mrt.provisional ? " The correction is provisional: it is a placeholder until this station has been compared with a reference instrument." : ""}`}
+                title={`Average of the last ${MRT_WINDOW_MIN} minutes (${mrt.n} readings).${mrt.calibrated != null ? ` ${Math.round(mrt.avg * 10) / 10} °C before the correction.` : ""}`}
               >
-                <p className="min-w-0 truncate text-xs leading-tight text-muted">Avg MRT cal</p>
+                <p className="min-w-0 truncate text-xs leading-tight text-muted">{mrt.calibrated != null ? "Avg MRT cal" : "Avg MRT"}</p>
                 <p className="mt-0.5 font-display text-lg leading-tight tabular-nums">
-                  {Math.round(mrt.calibrated * 10) / 10}
+                  {Math.round((mrt.calibrated ?? mrt.avg) * 10) / 10}
                   <span className="ml-1 text-xs text-muted">°C</span>
                 </p>
                 <p className="text-[11px] leading-tight text-muted">{MRT_WINDOW_MIN}-min average</p>
