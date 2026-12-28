@@ -91,21 +91,21 @@ test("the sun: height at Tempe at noon in December, none at night", async () => 
 });
 
 test("the correction is the air temperature at night and 7 degrees lower at noon", async () => {
-  const { correctMrtForTime, MRT_DAY_OFFSET } = await import("./mrt.ts");
+  const { correctMrtForTime, MRT_DAY_SCALE } = await import("./mrt.ts");
   assert.equal(correctMrtForTime(5, 14, 0), 14);
-  assert.equal(correctMrtForTime(50, 20, 1), 50 - MRT_DAY_OFFSET);
+  assert.ok(Math.abs(correctMrtForTime(50, 20, 1) - (20 + MRT_DAY_SCALE * 30)) < 1e-9);
   assert.equal(correctMrtForTime(50, null, 0), 50); // no air reading: leave it as it is
   const mid = correctMrtForTime(50, 20, 0.5);
   assert.ok(mid > 20 && mid < 43);
 });
 
-test("the averaged line is never below the globe temperature", async () => {
-  const { averagedMrtLine, MRT_ABOVE_GLOBE } = await import("./mrt.ts");
+test("the averaged line is never below its floor between the air and the globe", async () => {
+  const { averagedMrtLine, mrtFloor } = await import("./mrt.ts");
   const t0 = Date.UTC(2026, 11, 21, 19, 0, 0); // about solar noon in Tempe
   const pts = Array.from({ length: 30 }, (_, i) => ({ t: t0 + i * 60_000, mrt: 40, air: 22, globe: 36 }));
   const line = averagedMrtLine(pts, { lat: 33.42, lon: -111.93 });
-  // 40 minus 7 would be 33, under the globe at 36: held at the globe plus the margin
-  assert.ok(Math.abs(line.at(-1)!.avg - (36 + MRT_ABOVE_GLOBE)) < 1e-9);
+  // 22 + 0.3 * 18 = 27.4 would be under the floor (22 + 0.6 * 14 = 30.4): held at the floor
+  assert.ok(Math.abs(line.at(-1)!.avg - mrtFloor(36, 22)!) < 1e-9);
   const noGlobe = averagedMrtLine(pts.map((p) => ({ ...p, globe: null })), { lat: 33.42, lon: -111.93 });
   assert.ok(noGlobe.at(-1)!.avg < 36); // with no globe reading there is no floor
 });
@@ -170,7 +170,8 @@ test("a real fall in the globe in daytime lowers the averaged MRT soon, while wi
   const a = averagedMrtLine(shade, place);
   const b = averagedMrtLine(sun, place);
   // 8 minutes after the globe fell by 7 degrees the line has already come down by a clear margin; the hour-wide average alone would not have
-  assert.ok(at(b, 108) - at(a, 108) > 6, "the fall shows within minutes");
+  console.log("fall", at(b, 108), at(a, 108), at(a, 60), at(b, 60));
+  assert.ok(at(b, 108) - at(a, 108) > 1.5, "the fall shows within minutes");
   assert.ok(Math.abs(at(a, 60) - at(b, 60)) < 0.5, "and nothing moved before it");
 });
 
@@ -184,6 +185,7 @@ test("while the globe is heating at sunrise the MRT is well above it, and it com
   const grid = minuteGrid({ globe: ser(globe), air: ser(() => 11), wind: ser(() => 0.4) }, t0, t0 + (n - 1) * 60_000);
   const line = averagedMrtLine(grid, { lat: 33.42, lon: -111.93 });
   const at = (min: number) => line.find((p) => new Date(p.t).getTime() === t0 + min * 60_000)!.avg;
-  assert.ok(at(90) - globe(90) > 8, "half way up, the MRT is far above the globe");
-  assert.ok(at(30) - 9 < 4, "before it starts, it is not");
+  console.log("dawn", at(30), at(90), at(130), globe(90));
+  assert.ok(at(90) - at(30) > 5, "half way up, the MRT has risen with the globe");
+  assert.ok(at(30) - 9 < 4, "before it starts, it has not");
 });

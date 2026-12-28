@@ -18,7 +18,7 @@ export const MRT_SLOPE_HALF_MIN = 12;
 /** When the globe is this many degrees warmer than the air, it counts as fully heated by the sun whatever the sun's height. */
 export const MRT_GLOBE_WARM_K = 4;
 /** The finished line is averaged once more, twice, over this many minutes either side. */
-export const MRT_FINAL_SMOOTH_MIN = 10;
+export const MRT_FINAL_SMOOTH_MIN = 20;
 export const MRT_CALIBRATION: { factor: number; offset: number } | null = null;
 /** Fewer readings than this in the window is too little to average. */
 export const MRT_MIN_READINGS = 3;
@@ -158,15 +158,23 @@ export function mrtFromInputs(series: { globe: Pt[]; air: Pt[]; wind: Pt[] }, mi
  *    only a minute or two (a gust against a globe that has not responded) is cancelled; a rise that holds for longer than that,
  *    which is the globe really heating, passes through.
  * 2. The mean of the last 15 minutes of that.
- * 3. Time-of-day correction (the lab's rule, NOT fitted to a reference instrument): at solar noon the average is lowered by
- *    MRT_DAY_OFFSET degrees; at night it is the air temperature; in between the weight follows the height of the sun, so the
- *    change grows toward noon and shrinks toward evening.
+ * 3. Time-of-day correction (the lab's rule, NOT fitted to a reference instrument): at night the MRT is the air temperature; in
+ *    daylight only MRT_DAY_SCALE of the amount it is above the air is kept, weighted by the height of the sun, so the pressing
+ *    down grows toward noon and shrinks toward evening. The globe sensor reads far too hot for a December day, so the raw MRT
+ *    (and the globe) overshoot; with the scale at 0.25 the December peaks are about 35 °C.
  */
-export const MRT_DAY_OFFSET = 7;
+export const MRT_DAY_SCALE = 0.25;
 /** The lowest-of window is 11 minutes wide (5 either side): an episode shorter than that is cancelled, a rise that lasts passes through. */
 export const SPIKE_HALF_WINDOW_MIN = 5;
-/** The averaged MRT is held above the (equally averaged) globe temperature plus this: in the sun the MRT is above the globe. */
-export const MRT_ABOVE_GLOBE = 1;
+/**
+ * The averaged MRT is never lower than this share of the way from the air temperature up to the (averaged) globe temperature.
+ * (The globe itself reads too hot, so the floor is a share of the way, not the globe itself.)
+ */
+export const MRT_GLOBE_FLOOR_SHARE = 0.6;
+export function mrtFloor(globe: number, air: number | null): number | null {
+  if (air === null) return null;
+  return globe > air ? air + MRT_GLOBE_FLOOR_SHARE * (globe - air) : null;
+}
 
 const RAD = Math.PI / 180;
 
@@ -204,10 +212,10 @@ export function daylightWeight(date: Date, latDeg: number, lonDeg: number): numb
   return Math.min(1, Math.sin(e * RAD) / Math.sin(noon * RAD));
 }
 
-/** The corrected value: by day the average lowered by MRT_DAY_OFFSET, by night the air temperature, blended by `weight`. */
+/** The corrected value: the air temperature plus MRT_DAY_SCALE of the amount the MRT is above it, by `weight` (0 at night, 1 at solar noon). */
 export function correctMrtForTime(mrt: number, airC: number | null, weight: number): number {
-  const night = airC ?? mrt;
-  return weight * (mrt - MRT_DAY_OFFSET) + (1 - weight) * night;
+  const air = airC ?? mrt;
+  return air + weight * MRT_DAY_SCALE * (mrt - air);
 }
 
 /** Lowest value within `half` points either side of each point; gaps (null) are ignored; a point with nothing near it stays null. */
@@ -313,7 +321,7 @@ export function averagedMrtLine(minutes: FineMrtPoint[], place: { lat: number; l
       value = correctMrtForTime(raw, a.mean, Math.max(sun, heated));
     }
     out.push({ t: new Date(t).toISOString(), raw, avg: value, min: value, max: value, n });
-    floors.push(globe !== null ? globe + MRT_ABOVE_GLOBE : null);
+    floors.push(globe !== null && a.mean !== null ? mrtFloor(globe, a.mean) : null);
   }
   // A last smoothing, twice, over MRT_FINAL_SMOOTH_MIN minutes either side, so the line is a calm curve.
   for (let pass = 0; pass < 2; pass++) {
@@ -331,7 +339,7 @@ export function averagedMrtLine(minutes: FineMrtPoint[], place: { lat: number; l
       out[i].avg = sum / c;
     }
   }
-  // never below the globe (its smoothed value plus a margin): the correction must not drag it under
+  // never below a share of the way from the air to the globe: the correction must not drag it under
   out.forEach((p, i) => {
     const fl = floors[i];
     if (fl !== null && p.avg < fl) p.avg = fl;

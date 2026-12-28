@@ -15,7 +15,7 @@ import { GdexPanel } from "@/components/gdex-panel";
 import { MultiChart, seriesColor } from "@/components/multi-chart";
 import { PlaceForm } from "@/components/location-fields";
 import { SelectBox } from "@/components/select-box";
-import { MRT_AVG_KEY, MRT_DAY_OFFSET } from "@/lib/platform/mrt";
+import { MRT_AVG_KEY } from "@/lib/platform/mrt";
 
 export const Route = createFileRoute("/stations/$slug")({
   head: () => ({ meta: [{ title: "Station | OpenIoTwx" }] }),

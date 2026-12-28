@@ -187,7 +187,7 @@ export const stationView = createServerFn({ method: "GET" })
     const r: Range = data.range ?? "24h";
     const series = metric ? await svc.stationSeries(station.id, metric, r) : [];
     // Several variables at once (for the overlay / side-by-side chart): only ones this reader may see.
-    const { findMrtKey, findMrtInputs, MRT_AVG_KEY, MRT_WINDOW_MIN, averagedMrtLine, correctMrtForTime, daylightWeight, minuteGrid, MRT_ABOVE_GLOBE, MRT_MIN_READINGS, mrtFromInputs, rollingMrtAverage } = await import("./mrt");
+    const { findMrtKey, findMrtInputs, MRT_AVG_KEY, MRT_WINDOW_MIN, averagedMrtLine, correctMrtForTime, daylightWeight, minuteGrid, mrtFloor, MRT_MIN_READINGS, mrtFromInputs, rollingMrtAverage } = await import("./mrt");
     const place = station.latitude != null && station.longitude != null ? { lat: station.latitude, lon: station.longitude } : null;
     // The minute-level table the averaged MRT is made from, for `minutes` minutes back (plus half the averaging window before it, so the first points are averaged on both sides).
     const minuteTable = async (minutes: number) => {
@@ -222,7 +222,8 @@ export const stationView = createServerFn({ method: "GET" })
         line = mrtFromInputs({ globe, air, wind }).map((p) => {
           let v = place ? correctMrtForTime(p.avg, airAt.get(p.t) ?? null, daylightWeight(new Date(p.t), place.lat, place.lon)) : p.avg;
           const gv = globeAt.get(p.t);
-          if (gv !== undefined) v = Math.max(v, gv + MRT_ABOVE_GLOBE);
+          const fl = gv !== undefined ? mrtFloor(gv, airAt.get(p.t) ?? null) : null;
+          if (fl !== null) v = Math.max(v, fl);
           return { t: p.t, avg: v, min: v, max: v };
         });
       }

@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
-  MRT_ABOVE_GLOBE,
-  MRT_DAY_OFFSET,
+  MRT_DAY_SCALE,
   MRT_FINAL_SMOOTH_MIN,
+  MRT_GLOBE_FLOOR_SHARE,
   MRT_GLOBE_LEAD_MIN,
   MRT_GLOBE_WINDOW_MIN,
   MRT_WINDOW_MIN,
@@ -58,17 +58,18 @@ function MrtCalibrationPage() {
             wind into an MRT.
           </li>
           <li>
-            <strong className="text-ink">The correction for the time of day.</strong> At night the MRT is set close to the air temperature. In daylight it is
-            lowered by up to {MRT_DAY_OFFSET} °C, in proportion to the height of the sun: nothing at sunrise and sunset, the full {MRT_DAY_OFFSET} °C at
-            solar noon. The sun's height is computed from the station's latitude, longitude and the date. The same weight is also applied
+            <strong className="text-ink">The correction for the time of day.</strong> At night the MRT is set to the air temperature. In daylight only
+            {" "}{Math.round(MRT_DAY_SCALE * 100)}% of the amount it is above the air temperature is kept, in proportion to the height of the sun: no pressing down at
+            sunrise and sunset, the full effect at solar noon. The globe sensor reads far too hot for a winter day, so without this the
+            line reaches about 60 °C; with it the December peaks are about 35 °C. The sun's height is computed from the station's latitude, longitude and the date. The same weight is also applied
             when the globe is clearly warmer than the air, whatever the sun's height.
           </li>
           <li>
-            <strong className="text-ink">A last smoothing</strong> over {MRT_FINAL_SMOOTH_MIN} minutes either side, applied twice, so the line is a calm curve.
+            <strong className="text-ink">A last smoothing</strong> over {MRT_FINAL_SMOOTH_MIN} minutes either side, applied twice, so the line is a calm curve (it also means a change shows up a little later than it happened).
           </li>
           <li>
-            <strong className="text-ink">A floor.</strong> The result is never lower than the globe temperature plus {MRT_ABOVE_GLOBE} °C, because the
-            radiant temperature of a sunlit globe is always above the globe itself.
+            <strong className="text-ink">A floor.</strong> The result is never lower than {Math.round(MRT_GLOBE_FLOOR_SHARE * 100)}% of the way from the air temperature up to the
+            globe temperature, so a real warming or shade drop of the globe is always followed.
           </li>
         </ol>
       </section>
@@ -76,7 +77,7 @@ function MrtCalibrationPage() {
       <section className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-5">
         <h2 className="font-display text-2xl">What this is, and what it is not</h2>
         <p className="mt-2 text-sm text-ink">
-          The time-of-day correction is an empirical rule set by the lab (night close to air temperature, {MRT_DAY_OFFSET} °C lower at solar noon). It has
+          The time-of-day correction is an empirical rule set by the lab (night equal to the air temperature, only {Math.round(MRT_DAY_SCALE * 100)}% of the heat above the air kept at solar noon). It has
           not been fitted to a side-by-side run with a reference instrument. Treat the value as an averaged, corrected estimate, and use the
           raw MRT variable when you need the uncorrected numbers. When a reference comparison exists, only the constants in
           <code className="mx-1 rounded bg-paper-deep px-1">src/lib/platform/mrt.ts</code> need to change.
